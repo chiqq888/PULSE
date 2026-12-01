@@ -72,19 +72,25 @@ const checkInMessages = {
 function makeCheckInResult(outcome, ticket = null, event = null) {
   const [title, message] = checkInMessages[outcome];
   const seat = event?.seats?.find((item) => item.id === ticket?.seatId) ?? null;
+  const canConfirm = outcome === 'READY' && Boolean(ticket?.id);
 
-  return { outcome, canConfirm: outcome === 'READY', title, message, ticket, event, seat };
+  return { outcome, canConfirm, title, message, ticket, event, seat };
 }
 
 async function loadCheckInResult(procedure, ticketId, eventId, mutation = false) {
   const query = getSupabase().rpc(procedure, { p_ticket_id: ticketId, p_event_id: eventId });
-  const { outcome, ticket } = await queryDatabase(query, { mutation });
+  const { outcome, ticket: rpcTicket } = await queryDatabase(query, { mutation });
   if (!Object.hasOwn(checkInMessages, outcome)) {
     throw new ApiError('ฐานข้อมูลส่งผลการตรวจสอบบัตรไม่ถูกต้อง');
   }
 
+  let ticket = null;
   let event = null;
-  if (ticket) {
+  if (rpcTicket && (outcome === 'READY' || outcome === 'CHECKED_IN_SUCCESS')) {
+    const { attendeeName, seatId, status } = rpcTicket;
+    const outcomeField = outcome === 'READY' ? { id: rpcTicket.id } : { checkedInAt: rpcTicket.checkedInAt };
+    ticket = { attendeeName, seatId, status, ...outcomeField };
+
     // The ticket outcome is already decided by the database.
     // Event details help show the seat label but are optional.
     try {

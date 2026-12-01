@@ -62,16 +62,14 @@ export function CheckInResult({
               <strong>{ticket.attendeeName}</strong>
             </dd>
           </div>
-          <div>
-            <dt>อีเมล</dt>
-            <dd>{ticket.attendeeEmail}</dd>
-          </div>
-          <div>
-            <dt>รหัสบัตร</dt>
-            <dd>
-              <code>{ticket.id}</code>
-            </dd>
-          </div>
+          {ticket.id && (
+            <div>
+              <dt>รหัสบัตร</dt>
+              <dd>
+                <code>{ticket.id}</code>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>สถานะบัตร</dt>
             <dd>
@@ -92,12 +90,6 @@ export function CheckInResult({
             <div>
               <dt>เวลาเช็กอิน</dt>
               <dd>{formatBangkokDateTime(ticket.checkedInAt)}</dd>
-            </div>
-          )}
-          {ticket.cancelledAt && (
-            <div>
-              <dt>เวลายกเลิก</dt>
-              <dd>{formatBangkokDateTime(ticket.cancelledAt)}</dd>
             </div>
           )}
         </dl>

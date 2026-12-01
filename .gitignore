@@ -14,10 +14,13 @@ dist/
 /docs/
 /docs/PULSE_SECURITY_REVIEW_*.md
 
-# Local database migrations
-/supabase/migrations/
+# Local database migrations and tracked releases
+/supabase/migrations/*
+/supabase/migrations/20261202000000_minimize_check_in_rpc_response.sql
 
 # Logs & editors
 *.log
 .DS_Store
 Thumbs.db
+
+wrangler.jsonc

@@ -11,7 +11,7 @@
 ## ตั้งค่า Supabase
 
 1. สร้างโปรเจกต์ใน Supabase และเปิด Data API สำหรับ schema `public`
-2. รัน migration ตามลำดับใน SQL Editor ของโปรเจกต์ ครั้งละหนึ่งไฟล์ สำหรับฐานข้อมูลที่ตั้งค่า PULSE ไว้แล้ว ให้รัน migration ที่ยังไม่ได้ใช้ [ฐานข้อมูลเริ่มต้น](./supabase/migrations/20261125000000_pulse.sql) · [Staff ประจำงาน](./supabase/migrations/20261125000100_event_staff_workspace.sql) · [เปิดรับลงทะเบียนอีกครั้ง](./supabase/migrations/20261125000200_reopen_closed_events.sql) · [ตรวจบทบาท Staff](./supabase/migrations/20261126000000_require_staff_role_for_event_assignments.sql) · [คู่มือ migration ผ่าน CLI](https://supabase.com/docs/guides/local-development/database-migrations)
+2. รัน migration ตามลำดับใน SQL Editor ของโปรเจกต์ ครั้งละหนึ่งไฟล์ สำหรับฐานข้อมูลที่ตั้งค่า PULSE ไว้แล้ว ให้รัน migration ที่ยังไม่ได้ใช้ [ฐานข้อมูลเริ่มต้น](./supabase/migrations/20261125000000_pulse.sql) · [Staff ประจำงาน](./supabase/migrations/20261125000100_event_staff_workspace.sql) · [เปิดรับลงทะเบียนอีกครั้ง](./supabase/migrations/20261125000200_reopen_closed_events.sql) · [ตรวจบทบาท Staff](./supabase/migrations/20261126000000_require_staff_role_for_event_assignments.sql) · [จำกัดข้อมูลผลเช็กอิน](./supabase/migrations/20261202000000_minimize_check_in_rpc_response.sql) · [คู่มือ migration ผ่าน CLI](https://supabase.com/docs/guides/local-development/database-migrations)
 3. เปิด Email provider และอนุญาตการสมัครบัญชีใหม่ใน **Authentication → Sign In / Providers** เปิด Confirm email หากต้องการให้ผู้สมัครยืนยันอีเมล
 4. ใน **Authentication → URL Configuration** ตั้ง **Site URL** เป็น origin ของเว็บ และเพิ่ม URL หน้าเข้าสู่ระบบที่อนุญาตใน **Redirect URLs** เช่น `http://localhost:5173/login` สำหรับเครื่องพัฒนา และ `https://your-app.example/login` โดยใช้โดเมนจริงสำหรับ Production
 5. คัดลอก Project URL และ Publishable key จาก **Connect** ไปตั้งค่าในแอปตามด้านล่าง
@@ -70,5 +70,34 @@ tar.exe -a -c -f dist.zip -C dist .
 ตอน build ระบบอ่านข้อมูลงานสาธารณะจาก Supabase ด้วย Publishable key หรือ Anon key เพื่อสร้าง HTML สำหรับพรีวิวลิงก์และ `sitemap.xml` รูปพรีวิวใช้ Poster URL ของงาน สำหรับรูปใหม่ให้ใช้ URL ถาวรที่เปิดได้สาธารณะ เพราะลิงก์ไฟล์แนบจาก Discord มีวันหมดอายุ
 
 เมื่อเผยแพร่งานใหม่หรือแก้ชื่อ คำอธิบาย หรือรูปปก ให้ build และอัปโหลด ZIP ใหม่เพื่ออัปเดตพรีวิวและ sitemap หน้าอีเวนต์ยังอ่านข้อมูลล่าสุดจาก Supabase เมื่อเปิดในเบราว์เซอร์ หลังอัปโหลด สามารถตรวจ `og:image` ใน View Page Source ของลิงก์งานก่อนลองแชร์ใน Discord
+
+### บังคับ HTTPS เฉพาะ `pulse.chiqq888.me`
+
+หลังตรวจ diff ให้เปิด Cloudflare Dashboard ของ zone `chiqq888.me` ไปที่ **Rules → Overview → Create rule → Redirect Rule** ตั้งชื่อ `PULSE HTTP to HTTPS` เลือก **Custom filter expression** และใช้ค่าต่อไปนี้
+
+| ช่อง | ค่า |
+| --- | --- |
+| Match expression | `(http.host eq "pulse.chiqq888.me" and not ssl)` |
+| Destination type | **Dynamic** |
+| Destination expression | `concat("https://pulse.chiqq888.me", raw.http.request.uri.path)` |
+| Status code | **301** |
+| Preserve query string | **Enabled** |
+
+ตรวจว่า DNS ของ `pulse.chiqq888.me` เป็น **Proxied** และวางกฎนี้ก่อน redirect อื่นที่อาจจับ hostname เดียวกัน ใช้ค่าระดับ zone เดิมสำหรับ **Always Use HTTPS** เพื่อไม่กระทบ `chiqq888.me` หรือ `shop.chiqq888.me`. [คู่มือ Cloudflare Single Redirects](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/create-dashboard/) · [Cloudflare ssl](https://developers.cloudflare.com/ruleset-engine/rules-language/fields/reference/ssl/) · [Cloudflare raw path](https://developers.cloudflare.com/ruleset-engine/rules-language/fields/reference/raw.http.request.uri.path/)
+
+เก็บ status และ `Location` ก่อนเปิดกฎ แล้วรันซ้ำหลังเปิดกฎ ตัวอย่าง HTTP ของ PULSE ต้องตอบ `301` และมี `Location: https://pulse.chiqq888.me/user/events/EV-DEMO?utm_source=cf-check&next=%2Fstaff%2Fcheck-in` ส่วนคำขอ HTTPS ของ PULSE และอีกสอง hostname ให้เทียบกับผลก่อนเปิดกฎ
+
+```powershell
+curl.exe -sS -D - -o NUL "http://pulse.chiqq888.me/user/events/EV-DEMO?utm_source=cf-check&next=%2Fstaff%2Fcheck-in"
+curl.exe -sS -D - -o NUL "https://pulse.chiqq888.me/user/events/EV-DEMO?utm_source=cf-check&next=%2Fstaff%2Fcheck-in"
+curl.exe -sS -D - -o NUL "http://chiqq888.me/"
+curl.exe -sS -D - -o NUL "http://shop.chiqq888.me/"
+```
+
+### ลำดับปล่อย RPC เช็กอิน
+
+1. หลังตรวจ diff ให้ build และปล่อย frontend ก่อน หน้า Staff ใหม่อ่านได้ทั้ง response เดิมและแบบลดฟิลด์ และแสดงเฉพาะข้อความสำหรับผลที่บัตรใช้ไม่ได้ ช่วงนี้ RPC ของฐานข้อมูลเดิมยังคืน payload เดิมทางเครือข่าย
+2. ใน Supabase SQL Editor ของ Production ตรวจนิยามปัจจุบันด้วย `select pg_get_functiondef('pulse_private.check_ticket(text,text,boolean)'::regprocedure);` เทียบส่วนตรวจ role, assignment, เจ้าของงาน, รหัสงาน และ lock กับนิยามใน migration แล้วรัน [`20261202000000_minimize_check_in_rpc_response.sql`](./supabase/migrations/20261202000000_minimize_check_in_rpc_response.sql) หนึ่งครั้งกับฐานข้อมูลที่ลง migration เดิมแล้ว Client รุ่นเก่าที่ยังค้างอยู่ยังยืนยันบัตรได้ เพราะชื่อ RPC และ `ticket.id` ในผล `READY` เหมือนเดิม ให้โหลดหน้าใหม่หากยังเห็นช่องอีเมลหรือรหัสบัตรว่างจาก UI รุ่นเก่า
+3. ตรวจจากหน้า Staff และ response จริงของทั้งสอง RPC ด้วยบัตรทดสอบที่กำหนดไว้ ตรวจว่า `READY` มี `ticket.id`, confirm ได้ `CHECKED_IN_SUCCESS` พร้อมเวลา, ทุกผลไม่มีอีเมล และผลบัตรใช้แล้วหรือยกเลิกคืน `ticket: null` ตรวจด้วยว่าบัญชีที่ไม่มีสิทธิ์ได้ `FORBIDDEN` และผู้ใช้ทั่วไปยังสมัครแล้วเริ่มใช้งานได้ทันทีเมื่อปิด **Confirm email** ตามค่าเดิม
 
 [ข้อกำหนดผลิตภัณฑ์](./PULSE_Requirements_TH.md) · [สถาปัตยกรรมและข้อมูล](./PULSE_Technical_Spec_TH.md)
