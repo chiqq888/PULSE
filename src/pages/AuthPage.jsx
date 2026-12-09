@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { afterAuthentication } from '../app/authNavigation';
 import { AccountActions } from '../components/AccountActions';
 import { BrandLogo } from '../components/BrandLogo';
 import { FeedbackState } from '../components/FeedbackState';
+import { Icon } from '../components/Icon';
 import { useAuth } from '../context/AuthContext';
 import { supabase, supabaseSetupMessage } from '../services/supabaseClient';
 
@@ -64,9 +65,9 @@ function FacebookIcon() {
   );
 }
 
-function SocialAuthRow({ disabled, onSelect }) {
+function SocialAuthRow({ disabled, onSelect, className = '', style }) {
   return (
-    <div className="auth-social-row">
+    <div className={`auth-social-row ${className}`.trim()} style={style}>
       <button
         type="button"
         className="auth-social-btn"
@@ -91,9 +92,9 @@ function SocialAuthRow({ disabled, onSelect }) {
   );
 }
 
-function AuthTermsNote() {
+function AuthTermsNote({ className = '', style }) {
   return (
-    <p className="auth-terms">
+    <p className={`auth-terms ${className}`.trim()} style={style}>
       เมื่อกดดำเนินการต่อ ถือว่าคุณยอมรับ
       <br />
       <span className="auth-terms__highlight">ข้อกำหนดการใช้งาน</span> และ{' '}
@@ -109,8 +110,20 @@ export function AuthPage({ register = false }) {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState('');
   const [error, setError] = useState(() => confirmationError(location));
+  const [errorTick, setErrorTick] = useState(0);
   const [socialNotice, setSocialNotice] = useState('');
   const title = register ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+
+  function showError(message) {
+    setError(message);
+    setErrorTick((tick) => tick + 1);
+  }
+
+  const handleCardMouseMove = useCallback((event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
+  }, []);
 
   function handleSocialClick(provider) {
     setError('');
@@ -134,13 +147,13 @@ export function AuthPage({ register = false }) {
       const firstName = (form.get('firstName') || '').toString().trim();
       const lastName = (form.get('lastName') || '').toString().trim();
       if (!firstName || !lastName) {
-        setError('กรุณากรอกชื่อและนามสกุล');
+        showError('กรุณากรอกชื่อและนามสกุล');
         return;
       }
       fullName = `${firstName} ${lastName}`.trim();
 
       if (password !== form.get('confirmPassword')) {
-        setError('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+        showError('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
         return;
       }
     }
@@ -159,7 +172,7 @@ export function AuthPage({ register = false }) {
         await signIn(email, password);
       }
     } catch (authError) {
-      setError(authErrors[authError.code] || `${title}ไม่สำเร็จ กรุณาลองอีกครั้ง`);
+      showError(authErrors[authError.code] || `${title}ไม่สำเร็จ กรุณาลองอีกครั้ง`);
     } finally {
       setBusy(false);
     }
@@ -171,6 +184,18 @@ export function AuthPage({ register = false }) {
 
   return (
     <div className={`auth-page ${register ? 'auth-page--register' : 'auth-page--login'}`}>
+      <div
+        className={`auth-backdrop ${register ? 'auth-backdrop--register' : 'auth-backdrop--login'}`}
+        aria-hidden="true"
+      >
+        <div className="auth-aurora">
+          <span className="auth-aurora-orb auth-aurora-orb--blue" />
+          <span className="auth-aurora-orb auth-aurora-orb--indigo" />
+          <span className="auth-aurora-orb auth-aurora-orb--teal" />
+        </div>
+        <div className="auth-grid-pattern" />
+      </div>
+
       <header className="auth-header">
         <div className="container auth-header__inner">
           <BrandLogo to="/" />
@@ -182,247 +207,307 @@ export function AuthPage({ register = false }) {
       </header>
 
       <main className="container auth-stage">
-        <section
-          className={`auth-panel ${register ? 'auth-panel--plain' : 'auth-panel--card'}`}
-          aria-labelledby="auth-title"
+        <div className={`auth-panel-stage ${register ? 'auth-panel-stage--plain' : 'auth-panel-stage--card'}`}>
+          {!register && <div className="auth-panel-glow" aria-hidden="true" />}
+
+          <section
+            className={`auth-panel ${register ? 'auth-panel--plain' : 'auth-panel--card'}`}
+            aria-labelledby="auth-title"
+            onMouseMove={register ? undefined : handleCardMouseMove}
+          >
+            <div className="auth-panel__inner">
+              <h1
+                id="auth-title"
+                className="auth-heading auth-enter"
+                style={{ '--enter-delay': '70ms' }}
+              >
+                {sentTo ? (
+                  'ตรวจสอบอีเมลของคุณ'
+                ) : (
+                  <>
+                    <span>{title}</span>{' '}
+                    <span className="auth-heading__accent">PULSE</span>
+                  </>
+                )}
+              </h1>
+
+              {loading ? (
+                <div className="auth-state-enter">
+                  <FeedbackState type="loading" title="กำลังตรวจสอบบัญชี…" compact />
+                </div>
+              ) : profileError ? (
+                <div className="auth-profile-error auth-state-enter">
+                  <FeedbackState type="error" title={profileError} onAction={retryProfile} compact />
+                  <AccountActions />
+                </div>
+              ) : sentTo ? (
+                <div className="auth-sent auth-state-enter">
+                  <div className="auth-sent__badge" aria-hidden="true">
+                    <Icon name="check" size={22} />
+                  </div>
+                  <p className="text-muted">
+                    หากอีเมล <strong>{sentTo}</strong> ใช้สมัครได้ คุณจะได้รับลิงก์ยืนยันจาก PULSE
+                    กรุณาเปิดลิงก์ในอีเมลเพื่อยืนยันบัญชี
+                  </p>
+                  <Link className="auth-submit" to="/login" state={{ from }}>
+                    <span>ไปหน้าเข้าสู่ระบบ</span>
+                  </Link>
+                </div>
+              ) : register ? (
+                <>
+                  <SocialAuthRow
+                    disabled={busy}
+                    onSelect={handleSocialClick}
+                    className="auth-enter"
+                    style={{ '--enter-delay': '115ms' }}
+                  />
+                  <div className="auth-divider auth-enter" style={{ '--enter-delay': '155ms' }}>
+                    <span>หรือ</span>
+                  </div>
+
+                  {!supabase && (
+                    <p className="alert alert--warning auth-alert" role="status">
+                      {supabaseSetupMessage}
+                    </p>
+                  )}
+                  {error && (
+                    <p
+                      key={`err-${errorTick}`}
+                      className="alert alert--danger auth-alert auth-alert--shake"
+                      role="alert"
+                    >
+                      {error}
+                    </p>
+                  )}
+                  {socialNotice && (
+                    <p className="alert alert--info auth-alert" role="status">
+                      {socialNotice}
+                    </p>
+                  )}
+
+                  <form className="auth-form" onSubmit={handleSubmit}>
+                    <fieldset disabled={busy || !supabase}>
+                      <div className="auth-row-2 auth-enter" style={{ '--enter-delay': '195ms' }}>
+                        <div className="auth-field">
+                          <div className="auth-field__head">
+                            <label className="auth-label" htmlFor="auth-first-name">
+                              ชื่อ
+                            </label>
+                          </div>
+                          <input
+                            className="auth-input"
+                            id="auth-first-name"
+                            name="firstName"
+                            type="text"
+                            autoComplete="given-name"
+                            maxLength={59}
+                            placeholder="ชื่อ"
+                            required
+                          />
+                        </div>
+                        <div className="auth-field">
+                          <div className="auth-field__head">
+                            <label className="auth-label" htmlFor="auth-last-name">
+                              นามสกุล
+                            </label>
+                          </div>
+                          <input
+                            className="auth-input"
+                            id="auth-last-name"
+                            name="lastName"
+                            type="text"
+                            autoComplete="family-name"
+                            maxLength={60}
+                            placeholder="นามสกุล"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="auth-field auth-enter" style={{ '--enter-delay': '235ms' }}>
+                        <div className="auth-field__head">
+                          <label className="auth-label" htmlFor="auth-email">
+                            อีเมล
+                          </label>
+                        </div>
+                        <input
+                          className="auth-input"
+                          id="auth-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder="อีเมล"
+                          required
+                        />
+                      </div>
+
+                      <div className="auth-field auth-enter" style={{ '--enter-delay': '275ms' }}>
+                        <div className="auth-field__head">
+                          <label className="auth-label" htmlFor="auth-password">
+                            รหัสผ่าน
+                          </label>
+                          <span className="auth-label-hint" id="auth-password-hint">
+                            อย่างน้อย 8 ตัวอักษร
+                          </span>
+                        </div>
+                        <input
+                          className="auth-input"
+                          id="auth-password"
+                          name="password"
+                          type="password"
+                          autoComplete="new-password"
+                          minLength={8}
+                          aria-describedby="auth-password-hint"
+                          placeholder="รหัสผ่าน"
+                          required
+                        />
+                      </div>
+
+                      <div className="auth-field auth-enter" style={{ '--enter-delay': '315ms' }}>
+                        <div className="auth-field__head">
+                          <label className="auth-label" htmlFor="auth-confirm-password">
+                            ยืนยันรหัสผ่าน
+                          </label>
+                        </div>
+                        <input
+                          className="auth-input"
+                          id="auth-confirm-password"
+                          name="confirmPassword"
+                          type="password"
+                          autoComplete="new-password"
+                          minLength={8}
+                          placeholder="ยืนยันรหัสผ่าน"
+                          required
+                        />
+                      </div>
+
+                      <AuthTermsNote className="auth-enter" style={{ '--enter-delay': '350ms' }} />
+
+                      <button
+                        className="auth-submit auth-enter"
+                        type="submit"
+                        style={{ '--enter-delay': '385ms' }}
+                      >
+                        {busy ? (
+                          <>
+                            <span className="auth-spinner" aria-hidden="true" />
+                            <span>กำลังดำเนินการ…</span>
+                          </>
+                        ) : (
+                          'สมัครสมาชิก'
+                        )}
+                      </button>
+                    </fieldset>
+                  </form>
+
+                  <p className="auth-switch-text auth-enter" style={{ '--enter-delay': '425ms' }}>
+                    มีบัญชีอยู่แล้ว?{' '}
+                    <Link className="auth-switch-pill__link" to="/login" state={{ from }}>
+                      เข้าสู่ระบบที่นี่
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <>
+                  {!supabase && (
+                    <p className="alert alert--warning auth-alert" role="status">
+                      {supabaseSetupMessage}
+                    </p>
+                  )}
+                  {error && (
+                    <p
+                      key={`err-${errorTick}`}
+                      className="alert alert--danger auth-alert auth-alert--shake"
+                      role="alert"
+                    >
+                      {error}
+                    </p>
+                  )}
+                  {socialNotice && (
+                    <p className="alert alert--info auth-alert" role="status">
+                      {socialNotice}
+                    </p>
+                  )}
+
+                  <form className="auth-form" onSubmit={handleSubmit}>
+                    <fieldset disabled={busy || !supabase}>
+                      <div className="auth-field auth-enter" style={{ '--enter-delay': '120ms' }}>
+                        <label className="sr-only" htmlFor="auth-email">
+                          อีเมล
+                        </label>
+                        <input
+                          className="auth-input"
+                          id="auth-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder="กรอกอีเมลของคุณ"
+                          required
+                        />
+                      </div>
+
+                      <div className="auth-field auth-enter" style={{ '--enter-delay': '165ms' }}>
+                        <label className="sr-only" htmlFor="auth-password">
+                          รหัสผ่าน
+                        </label>
+                        <input
+                          className="auth-input"
+                          id="auth-password"
+                          name="password"
+                          type="password"
+                          autoComplete="current-password"
+                          placeholder="กรอกรหัสผ่านของคุณ"
+                          required
+                        />
+                      </div>
+
+                      <AuthTermsNote className="auth-enter" style={{ '--enter-delay': '210ms' }} />
+
+                      <button
+                        className="auth-submit auth-enter"
+                        type="submit"
+                        style={{ '--enter-delay': '250ms' }}
+                      >
+                        {busy ? (
+                          <>
+                            <span className="auth-spinner" aria-hidden="true" />
+                            <span>กำลังดำเนินการ…</span>
+                          </>
+                        ) : (
+                          'เข้าสู่ระบบ'
+                        )}
+                      </button>
+                    </fieldset>
+                  </form>
+
+                  <div className="auth-divider auth-enter" style={{ '--enter-delay': '295ms' }}>
+                    <span>หรือ</span>
+                  </div>
+
+                  <SocialAuthRow
+                    disabled={busy}
+                    onSelect={handleSocialClick}
+                    className="auth-enter"
+                    style={{ '--enter-delay': '335ms' }}
+                  />
+
+                  <p className="auth-switch-text auth-enter" style={{ '--enter-delay': '380ms' }}>
+                    ยังไม่มีบัญชีใช่ไหม?{' '}
+                    <Link className="auth-switch-pill__link" to="/register" state={{ from }}>
+                      สมัครสมาชิกที่นี่
+                    </Link>
+                  </p>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <Link
+          className="auth-back-link auth-enter"
+          style={{ '--enter-delay': register ? '465ms' : '420ms' }}
+          to="/user"
         >
-          <h1 id="auth-title" className="auth-heading">
-            {sentTo ? (
-              'ตรวจสอบอีเมลของคุณ'
-            ) : (
-              <>
-                <span>{title}</span>{' '}
-                <span className="auth-heading__accent">PULSE</span>
-              </>
-            )}
-          </h1>
-
-          {loading ? (
-            <FeedbackState type="loading" title="กำลังตรวจสอบบัญชี…" compact />
-          ) : profileError ? (
-            <div className="auth-profile-error">
-              <FeedbackState type="error" title={profileError} onAction={retryProfile} compact />
-              <AccountActions />
-            </div>
-          ) : sentTo ? (
-            <div className="auth-sent">
-              <p className="text-muted">
-                หากอีเมล <strong>{sentTo}</strong> ใช้สมัครได้ คุณจะได้รับลิงก์ยืนยันจาก PULSE
-                กรุณาเปิดลิงก์ในอีเมลเพื่อยืนยันบัญชี
-              </p>
-              <Link className="auth-submit" to="/login" state={{ from }}>
-                ไปหน้าเข้าสู่ระบบ
-              </Link>
-            </div>
-          ) : register ? (
-            <>
-              <SocialAuthRow disabled={busy} onSelect={handleSocialClick} />
-              <div className="auth-divider">
-                <span>หรือ</span>
-              </div>
-
-              {!supabase && (
-                <p className="alert alert--warning auth-alert" role="status">
-                  {supabaseSetupMessage}
-                </p>
-              )}
-              {error && (
-                <p className="alert alert--danger auth-alert" role="alert">
-                  {error}
-                </p>
-              )}
-              {socialNotice && (
-                <p className="alert alert--info auth-alert" role="status">
-                  {socialNotice}
-                </p>
-              )}
-
-              <form className="auth-form" onSubmit={handleSubmit}>
-                <fieldset disabled={busy || !supabase}>
-                  <div className="auth-row-2">
-                    <div className="auth-field">
-                      <div className="auth-field__head">
-                        <label className="auth-label" htmlFor="auth-first-name">
-                          ชื่อ
-                        </label>
-                      </div>
-                      <input
-                        className="auth-input"
-                        id="auth-first-name"
-                        name="firstName"
-                        type="text"
-                        autoComplete="given-name"
-                        maxLength={59}
-                        placeholder="ชื่อ"
-                        required
-                      />
-                    </div>
-                    <div className="auth-field">
-                      <div className="auth-field__head">
-                        <label className="auth-label" htmlFor="auth-last-name">
-                          นามสกุล
-                        </label>
-                      </div>
-                      <input
-                        className="auth-input"
-                        id="auth-last-name"
-                        name="lastName"
-                        type="text"
-                        autoComplete="family-name"
-                        maxLength={60}
-                        placeholder="นามสกุล"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="auth-field">
-                    <div className="auth-field__head">
-                      <label className="auth-label" htmlFor="auth-email">
-                        อีเมล
-                      </label>
-                    </div>
-                    <input
-                      className="auth-input"
-                      id="auth-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="อีเมล"
-                      required
-                    />
-                  </div>
-
-                  <div className="auth-field">
-                    <div className="auth-field__head">
-                      <label className="auth-label" htmlFor="auth-password">
-                        รหัสผ่าน
-                      </label>
-                      <span className="auth-label-hint" id="auth-password-hint">
-                        อย่างน้อย 8 ตัวอักษร
-                      </span>
-                    </div>
-                    <input
-                      className="auth-input"
-                      id="auth-password"
-                      name="password"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={8}
-                      aria-describedby="auth-password-hint"
-                      placeholder="รหัสผ่าน"
-                      required
-                    />
-                  </div>
-
-                  <div className="auth-field">
-                    <div className="auth-field__head">
-                      <label className="auth-label" htmlFor="auth-confirm-password">
-                        ยืนยันรหัสผ่าน
-                      </label>
-                    </div>
-                    <input
-                      className="auth-input"
-                      id="auth-confirm-password"
-                      name="confirmPassword"
-                      type="password"
-                      autoComplete="new-password"
-                      minLength={8}
-                      placeholder="ยืนยันรหัสผ่าน"
-                      required
-                    />
-                  </div>
-
-                  <AuthTermsNote />
-
-                  <button className="auth-submit" type="submit">
-                    {busy ? 'กำลังดำเนินการ…' : 'สมัครสมาชิก'}
-                  </button>
-                </fieldset>
-              </form>
-
-              <p className="auth-switch-text">
-                มีบัญชีอยู่แล้ว?{' '}
-                <Link className="auth-switch-pill__link" to="/login" state={{ from }}>
-                  เข้าสู่ระบบที่นี่
-                </Link>
-              </p>
-            </>
-          ) : (
-            <>
-              {!supabase && (
-                <p className="alert alert--warning auth-alert" role="status">
-                  {supabaseSetupMessage}
-                </p>
-              )}
-              {error && (
-                <p className="alert alert--danger auth-alert" role="alert">
-                  {error}
-                </p>
-              )}
-              {socialNotice && (
-                <p className="alert alert--info auth-alert" role="status">
-                  {socialNotice}
-                </p>
-              )}
-
-              <form className="auth-form" onSubmit={handleSubmit}>
-                <fieldset disabled={busy || !supabase}>
-                  <div className="auth-field">
-                    <label className="sr-only" htmlFor="auth-email">
-                      อีเมล
-                    </label>
-                    <input
-                      className="auth-input"
-                      id="auth-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="กรอกอีเมลของคุณ"
-                      required
-                    />
-                  </div>
-
-                  <div className="auth-field">
-                    <label className="sr-only" htmlFor="auth-password">
-                      รหัสผ่าน
-                    </label>
-                    <input
-                      className="auth-input"
-                      id="auth-password"
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder="กรอกรหัสผ่านของคุณ"
-                      required
-                    />
-                  </div>
-
-                  <AuthTermsNote />
-
-                  <button className="auth-submit" type="submit">
-                    {busy ? 'กำลังดำเนินการ…' : 'เข้าสู่ระบบ'}
-                  </button>
-                </fieldset>
-              </form>
-
-              <div className="auth-divider">
-                <span>หรือ</span>
-              </div>
-
-              <SocialAuthRow disabled={busy} onSelect={handleSocialClick} />
-
-              <p className="auth-switch-text">
-                ยังไม่มีบัญชีใช่ไหม?{' '}
-                <Link className="auth-switch-pill__link" to="/register" state={{ from }}>
-                  สมัครสมาชิกที่นี่
-                </Link>
-              </p>
-            </>
-          )}
-        </section>
-
-        <Link className="auth-back-link" to="/user">
           กลับไปสำรวจงาน
         </Link>
       </main>

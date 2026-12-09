@@ -160,9 +160,8 @@ export function LandingPage() {
                 className="lp-hero__actions lp-hero-enter"
                 style={{ '--enter-delay': '135ms' }}
               >
-                <Link to="/user" className="btn btn--primary btn--lg lp-cta-arrow">
+                <Link to="/user" className="btn btn--primary btn--lg">
                   <span>สำรวจงานทั้งหมด</span>
-                  <Icon name="arrowRight" size={17} className="lp-arrow-icon" />
                 </Link>
                 <Link to={secondaryCta.to} className="btn btn--secondary btn--lg">
                   {secondaryCta.label}
@@ -306,9 +305,8 @@ export function LandingPage() {
               </p>
 
               <div className="lp-cta__actions">
-                <Link to="/user" className="btn btn--primary btn--lg lp-cta-arrow">
+                <Link to="/user" className="btn btn--primary btn--lg">
                   <span>เริ่มสำรวจงาน</span>
-                  <Icon name="arrowRight" size={17} className="lp-arrow-icon" />
                 </Link>
                 <Link to={secondaryCta.to} className="btn btn--secondary btn--lg">
                   {secondaryCta.label}
