@@ -166,6 +166,13 @@
 }
 
 /* IMPACT Arena 2-Step Overview & Zone Drill-Down */
+.impact-selection {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
 .impact-tier-legend {
   display: flex;
   flex-wrap: wrap;
@@ -214,7 +221,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  container-type: inline-size;
 }
+
+.impact-mobile-direction { display: none; }
 
 .impact-hover-bar {
   padding: 9px 14px;
@@ -426,6 +436,63 @@
   color: var(--text-muted);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
+}
+
+@container (max-width: 650px) {
+  .impact-overview-canvas {
+    min-width: 0;
+  }
+
+  .impact-zone-count { display: none; }
+  .impact-zone-code { font-size: 26px; transform: translateY(12px); }
+
+  .impact-zone-detail .seat-map-stage-canvas {
+    min-width: 0;
+    aspect-ratio: auto !important;
+  }
+
+  .impact-zone-detail .seat-map-svg { display: none; }
+
+  .impact-mobile-direction {
+    display: block;
+    width: fit-content;
+    margin: 0 auto 16px;
+    padding: 7px 16px;
+    border-radius: 10px;
+    border-bottom: 2px solid var(--accent);
+    background: var(--text-primary);
+    color: white;
+    text-align: center;
+    font-size: 0.74rem;
+  }
+
+  .impact-zone-detail .seat-map-buttons {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr) 2cqw repeat(3, 1fr);
+    gap: 10px 4px;
+    max-width: 400px;
+    margin: 0 auto;
+    justify-items: center;
+    padding-bottom: 6px;
+  }
+
+  .impact-zone-detail .seat-btn:nth-child(6n + 4) { grid-column: 5; }
+  .impact-zone-detail .seat-btn,
+  .impact-zone-detail .seat-btn:hover:not(:disabled) {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: 46px;
+    height: 40px;
+  }
+}
+
+@container (max-width: 490px) {
+  /* The hovered zone replaces the hint. Reserve both lines so the target
+     stays under the pointer when the text changes. */
+  .impact-hover-bar { min-height: calc(3.1em + 20px); }
+  .impact-arena-overview .seat-map-scroll { padding: 6px 0; }
 }
 
 @media (max-width: 640px) {

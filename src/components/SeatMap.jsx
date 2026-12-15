@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Icon } from './Icon';
+import { SeatView } from './impact/SeatView';
+import { getSeatNumber, getSeatView } from './impact/layout';
 import { SeatButton } from './SeatButton';
 import { SeatLegend } from './SeatLegend';
 import {
@@ -95,7 +98,7 @@ export function SeatMap({
 
   const activeZoneSeats = useMemo(() => {
     if (!resolvedActiveZone) return [];
-    return seats.filter((s) => s.zone === resolvedActiveZone);
+    return seats.filter((s) => s.zone === resolvedActiveZone).sort((a, b) => a.y - b.y || a.x - b.x);
   }, [seats, resolvedActiveZone]);
 
   const activeZoneRows = useMemo(() => {
@@ -137,6 +140,9 @@ export function SeatMap({
     const hoveredMeta = hoveredZone ? getImpactZoneMeta(hoveredZone) : null;
     const hoveredStats = hoveredZone ? zoneByCode.get(hoveredZone) : null;
     const activeStats = resolvedActiveZone ? zoneByCode.get(resolvedActiveZone) : null;
+    const eye = !readOnly && selectedSeat && !occupiedSeatIds.has(selectedSeat.id)
+      ? getSeatView(selectedSeat)
+      : null;
 
     return (
       <div className="seat-map-wrapper">
@@ -167,14 +173,24 @@ export function SeatMap({
           {!readOnly && (
             <div className="seat-map-selected-chip" aria-live="polite">
               {selectedSeat ? (
-                <span>
-                  ที่นั่งที่เลือก: <strong>{selectedSeat.label}</strong> (Zone {selectedSeat.zone})
+                <span className="impact-selection">
+                  <span>ที่นั่งที่เลือก: <strong>{selectedSeat.label}</strong></span>
+                  {eye && selectedSeat.zone !== resolvedActiveZone && (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--xs"
+                      onClick={() => setActiveZone(selectedSeat.zone)}
+                    >
+                      <Icon name="camera" /> ดูมุมมอง 360°
+                    </button>
+                  )}
                 </span>
               ) : (
-                <span className="text-muted">
+                <span className="icon-text">
+                  <Icon name="camera" />
                   {resolvedActiveZone
-                    ? 'คลิกเลือก 1 ที่นั่งว่างในโซนนี้'
-                    : 'คลิกเลือกโซนบนผัง Impact Arena'}
+                    ? 'เลือกที่นั่งว่างเพื่อดูมุมมอง 360°'
+                    : 'เลือกโซนและที่นั่งเพื่อดูมุมมอง 360°'}
                 </span>
               )}
             </div>
@@ -483,6 +499,9 @@ export function SeatMap({
             )}
 
             <div className="seat-map-scroll" tabIndex={0} aria-label={`ที่นั่งในโซน ${resolvedActiveZone}`}>
+              <span className="impact-mobile-direction">
+                {STAGE_ORIENTATION_LABELS[activeZoneMeta?.facing] || STAGE_ORIENTATION_LABELS.up}
+              </span>
               <div
                 className="seat-map-stage-canvas"
                 style={{
@@ -563,7 +582,8 @@ export function SeatMap({
                     const isTaken = occupiedSeatIds.has(seat.id);
                     const isSelected = !isTaken && selectedSeatId === seat.id;
                     const status = isTaken ? 'taken' : isSelected ? 'selected' : 'available';
-                    const shortLabel = `${seat.row}${String(seat.number).padStart(2, '0')}`;
+                    const number = getSeatNumber(seat);
+                    const shortLabel = Number.isInteger(number) ? `${seat.row}${String(number).padStart(2, '0')}` : seat.label;
 
                     return (
                       <SeatButton
@@ -586,6 +606,17 @@ export function SeatMap({
                 </div>
               </div>
             </div>
+            {eye && selectedSeat.zone === resolvedActiveZone && (
+              <SeatView
+                eye={eye}
+                seat={selectedSeat}
+                zoneSeats={activeZoneSeats}
+                occupiedSeatIds={occupiedSeatIds}
+                disabled={disabled}
+                onSelectSeat={onSelectSeat}
+                onMap={() => setActiveZone(null)}
+              />
+            )}
           </div>
         )}
 

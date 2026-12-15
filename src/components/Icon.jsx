@@ -1,4 +1,21 @@
 const ICON_PATHS = {
+  expand: <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />,
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  plus: <path d="M5 12h14M12 5v14" />,
+  minus: <path d="M5 12h14" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="7.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 2v2.5M22 12h-2.5M12 22v-2.5M2 12h2.5" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4.5" />
+      <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="3" y="4.5" width="18" height="16.5" rx="3" />
