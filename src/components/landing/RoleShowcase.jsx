@@ -142,7 +142,6 @@ function RoleMockup({ roleId }) {
       <div className="lp-role-mockup__head">
         <span className="badge lp-badge--staff">Staff Check-In Console</span>
         <span className="lp-live-pill">
-          <span className="lp-live-dot" aria-hidden="true" />
           <span>พร้อมสแกน</span>
         </span>
       </div>

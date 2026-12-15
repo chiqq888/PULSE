@@ -204,14 +204,6 @@ function HeroShowcaseLive() {
 
         {/* Simulated In-App Navigation Bar */}
         <div className="lp-app-bar">
-          <img
-            src="/images/pulse-logo.svg"
-            alt="PULSE"
-            width="58"
-            height="22"
-            className="lp-app-bar__logo"
-          />
-
           <div
             className="lp-app-tabs"
             role="tablist"

@@ -130,22 +130,33 @@ export function LandingPage() {
       <main>
         {/* Hero Section */}
         <section className="lp-hero">
-          <div className="lp-hero__aurora" aria-hidden="true">
-            <span className="lp-aurora-orb lp-aurora-orb--blue" />
-            <span className="lp-aurora-orb lp-aurora-orb--indigo" />
-            <span className="lp-aurora-orb lp-aurora-orb--violet" />
+          <div className="lp-hero__backdrop" aria-hidden="true">
+            <div className="lp-hero__aurora">
+              <span className="lp-aurora-orb lp-aurora-orb--blue" />
+              <span className="lp-aurora-orb lp-aurora-orb--indigo" />
+              <span className="lp-aurora-orb lp-aurora-orb--violet" />
+            </div>
+            <div className="lp-hero__grid-pattern" />
           </div>
-          <div className="lp-hero__grid-pattern" aria-hidden="true" />
 
-          <div className="container lp-hero__stack">
+          <div className="container lp-hero__top">
             <div className="lp-hero__copy">
+              <img
+                src="/images/pulse-hero-logo.svg"
+                alt="PULSE"
+                width="114"
+                height="34"
+                className="lp-hero__logo lp-hero-enter"
+                style={{ '--enter-delay': '15ms' }}
+              />
+
               <h1
                 className="lp-hero__title lp-hero-enter"
                 style={{ '--enter-delay': '45ms' }}
               >
                 ทุกอีเวนต์และคอนเสิร์ต
                 <br />
-                <span className="lp-gradient-text">จัดการทั้งหมดภายในแอปเดียว</span>
+                <span>จัดการทั้งหมดภายในแอปเดียว</span>
               </h1>
 
               <p
@@ -155,41 +166,45 @@ export function LandingPage() {
                 ค้นหาและลงทะเบียนงานฟรี เลือกที่นั่งจากผังคอนเสิร์ตทรงโค้ง รับบัตร QR ดิจิทัลทันที
                 พร้อมระบบสแกนเช็กอินหน้างานและแดชบอร์ดเรียลไทม์ในแพลตฟอร์มเดียว
               </p>
-
-              <div
-                className="lp-hero__actions lp-hero-enter"
-                style={{ '--enter-delay': '135ms' }}
-              >
-                <Link to="/user" className="btn btn--primary btn--lg">
-                  <span>สำรวจงานทั้งหมด</span>
-                </Link>
-                <Link to={secondaryCta.to} className="btn btn--secondary btn--lg">
-                  {secondaryCta.label}
-                </Link>
-              </div>
-
-              <ul
-                className="lp-hero__trust lp-hero-enter"
-                style={{ '--enter-delay': '175ms' }}
-              >
-                <li>
-                  <Icon name="check" size={14} />
-                  <span>ฟรี 100% ไม่มีค่าธรรมเนียม</span>
-                </li>
-                <li>
-                  <Icon name="check" size={14} />
-                  <span>ออกบัตร QR ทันที</span>
-                </li>
-                <li>
-                  <Icon name="check" size={14} />
-                  <span>สแกนเช็กอินไวหน้างาน</span>
-                </li>
-              </ul>
             </div>
+          </div>
 
-            <div className="lp-hero__visual lp-hero-enter" style={{ '--enter-delay': '150ms' }}>
+          <div className="container lp-hero__visual-wrap">
+            <div className="lp-hero__visual lp-hero-enter" style={{ '--enter-delay': '135ms' }}>
               <HeroShowcase />
             </div>
+          </div>
+
+          <div className="container lp-hero__bottom">
+            <div
+              className="lp-hero__actions lp-hero-enter"
+              style={{ '--enter-delay': '180ms' }}
+            >
+              <Link to="/user" className="btn btn--primary btn--lg">
+                <span>สำรวจงานทั้งหมด</span>
+              </Link>
+              <Link to={secondaryCta.to} className="btn btn--secondary btn--lg">
+                {secondaryCta.label}
+              </Link>
+            </div>
+
+            <ul
+              className="lp-hero__trust lp-hero-enter"
+              style={{ '--enter-delay': '215ms' }}
+            >
+              <li>
+                <Icon name="check" size={14} />
+                <span>ฟรี 100% ไม่มีค่าธรรมเนียม</span>
+              </li>
+              <li>
+                <Icon name="check" size={14} />
+                <span>ออกบัตร QR ทันที</span>
+              </li>
+              <li>
+                <Icon name="check" size={14} />
+                <span>สแกนเช็กอินไวหน้างาน</span>
+              </li>
+            </ul>
           </div>
         </section>
 

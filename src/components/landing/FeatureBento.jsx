@@ -1,17 +1,83 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Reveal } from '../../hooks/useReveal';
 import { Icon } from '../Icon';
 
-const BENTO_SEATS = Array.from({ length: 24 }, (_, idx) => {
-  const row = Math.floor(idx / 8);
-  const col = idx % 8;
-  const xBase = 56 + col * 38 + (col >= 4 ? 18 : 0);
-  const distFromCenter = col - 3.5;
-  const y = 78 + row * 34 - Math.round((distFromCenter * distFromCenter) * 0.9);
-  const highlight = idx === 3 || idx === 11 || idx === 18;
-  const taken = idx === 1 || idx === 6 || idx === 9 || idx === 13 || idx === 20;
-  return { id: idx, x: xBase, y, highlight, taken };
+const ROWS = ['A', 'B', 'C'];
+const TAKEN_SEATS = new Set(['A02', 'A07', 'A08', 'B01', 'B04', 'B09', 'C03', 'C06', 'C08']);
+
+const BENTO_SEATS = Array.from({ length: 30 }, (_, idx) => {
+  const row = Math.floor(idx / 10);
+  const col = idx % 10;
+  const zone = ROWS[row];
+  const id = `${zone}${String(col + 1).padStart(2, '0')}`;
+  const x = col < 5 ? 48 + col * 34 : 256 + (col - 5) * 34;
+  const distFromCenter = col - 4.5;
+  const y = 58 + row * 28 - Math.round(distFromCenter * distFromCenter * 0.42);
+  return { id, zone, row, x, y, taken: TAKEN_SEATS.has(id) };
 });
+
+const SYNC_CHECKS = [
+  {
+    icon: 'shieldCheck',
+    tone: 'blue',
+    label: 'ตรวจสิทธิ์ระดับฐานข้อมูล (RLS)',
+    tag: 'Verified',
+  },
+  {
+    icon: 'ticket',
+    tone: 'green',
+    label: 'จำกัด 1 บัญชี / 1 บัตรต่องาน',
+    tag: 'Atomic Lock',
+  },
+  {
+    icon: 'refresh',
+    tone: 'org',
+    label: 'คืนที่นั่งทันทีเมื่อยกเลิก',
+    tag: 'Auto Release',
+  },
+];
+
+const PASS_STATES = {
+  valid: { tab: 'Valid', label: '✓ Valid', hint: 'พร้อมแสดงสแกนเข้างาน' },
+  used: { tab: 'Used', label: '★ Used', hint: 'เช็กอินเข้างานแล้ว · 18:42' },
+  cancelled: { tab: 'Cancelled', label: '✕ Cancelled', hint: 'ยกเลิกสิทธิ์และคืนที่นั่งแล้ว' },
+};
+
+const PASS_KEYS = ['valid', 'used', 'cancelled'];
+
+const CAPACITY_MODES = {
+  seated: {
+    tab: 'เลือกที่นั่ง',
+    title: 'ผังที่นั่ง 3 โซน',
+    pill: 'ว่าง 4 ที่นั่ง',
+    pillTone: 'info',
+    value: '32 / 36',
+    percent: '89%',
+    foot: 'ล็อกที่นั่งแบบเรียลไทม์',
+  },
+  limited: {
+    tab: 'จำกัดจำนวน',
+    title: 'โควตาจำกัดจำนวน',
+    pill: 'เหลือ 18 สิทธิ์',
+    pillTone: 'org',
+    value: '82 / 100',
+    percent: '82%',
+    foot: 'ปิดรับอัตโนมัติเมื่อเต็มโควตา',
+  },
+  unlimited: {
+    tab: 'ไม่จำกัด',
+    title: 'เปิดรับไม่จำกัด',
+    pill: 'เปิดลงทะเบียน',
+    pillTone: 'success',
+    value: '248 คน',
+    percent: 'ไม่จำกัด',
+    foot: 'รองรับผู้เข้าร่วมไม่จำกัดจำนวน',
+  },
+};
+
+const MODE_KEYS = ['seated', 'limited', 'unlimited'];
+const SEAT_DOTS = Array.from({ length: 12 }, (_, idx) => idx < 10);
 
 function BentoCard({ className = '', delay = 0, children }) {
   const handleMouseMove = useCallback((event) => {
@@ -28,6 +94,14 @@ function BentoCard({ className = '', delay = 0, children }) {
 }
 
 export function FeatureBento() {
+  const [selectedSeatId, setSelectedSeatId] = useState('A04');
+  const [passStatus, setPassStatus] = useState('valid');
+  const [capacityMode, setCapacityMode] = useState('seated');
+
+  const selectedSeat = BENTO_SEATS.find((seat) => seat.id === selectedSeatId) || BENTO_SEATS[3];
+  const activePass = PASS_STATES[passStatus];
+  const activeMode = CAPACITY_MODES[capacityMode];
+
   return (
     <section id="features" className="lp-section">
       <div className="container">
@@ -43,7 +117,7 @@ export function FeatureBento() {
         </Reveal>
 
         <div className="lp-bento-grid">
-          {/* Row 1 Card 1: Half (3 cols desktop, 2 cols tablet) — Curved Concert Hall Seat Map */}
+          {/* Row 1 Card 1: Half — Interactive Curved Concert Hall Seat Map */}
           <BentoCard className="lp-bento-card--half lp-bento-card--tablet-wide" delay={0}>
             <div className="lp-bento-card__copy">
               <span className="lp-bento-pill">
@@ -56,61 +130,173 @@ export function FeatureBento() {
               </p>
             </div>
 
-            <div className="lp-bento-visual lp-bento-visual--seatmap" aria-hidden="true">
-              <svg viewBox="0 0 390 175" className="lp-bento-svg">
-                <path d="M 96 14 Q 195 26 294 14 L 286 38 Q 195 50 104 38 Z" fill="#1d1d1f" />
-                <path
-                  d="M 106 38 Q 195 50 284 38"
-                  fill="none"
-                  stroke="#0071e3"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                />
-                <text
-                  x="195"
-                  y="30"
-                  textAnchor="middle"
-                  fill="#ffffff"
-                  fontFamily="var(--font-sans)"
-                  fontSize="9"
-                  fontWeight="700"
-                  letterSpacing="2.5"
-                >
-                  STAGE
-                </text>
+            <div className="lp-bento-visual lp-bento-visual--seatmap" aria-label="ตัวอย่างผังที่นั่งแบบโต้ตอบ">
+              <div className="lp-bento-seat-window">
+                <div className="lp-bento-seat-bar">
+                  <div className="lp-bento-seat-legend">
+                    <span>
+                      <i className="lp-bento-swatch lp-bento-swatch--avail" aria-hidden="true" />
+                      ว่าง
+                    </span>
+                    <span>
+                      <i className="lp-bento-swatch lp-bento-swatch--taken" aria-hidden="true" />
+                      ถูกจอง
+                    </span>
+                    <span>
+                      <i className="lp-bento-swatch lp-bento-swatch--selected" aria-hidden="true" />
+                      เลือกอยู่
+                    </span>
+                  </div>
+                  <span key={selectedSeat.id} className="lp-bento-seat-chip lp-seat-pop">
+                    ที่นั่ง <strong>{selectedSeat.id}</strong> · Zone {selectedSeat.zone}
+                  </span>
+                </div>
 
-                <text x="26" y="76" fill="#86868b" fontSize="8" fontWeight="700">A</text>
-                <text x="26" y="110" fill="#86868b" fontSize="8" fontWeight="700">B</text>
-                <text x="26" y="144" fill="#86868b" fontSize="8" fontWeight="700">C</text>
+                <svg viewBox="0 0 440 132" className="lp-bento-svg">
+                  <defs>
+                    <radialGradient id="lpBentoStageGlow" cx="50%" cy="20%" r="70%">
+                      <stop offset="0%" stopColor="rgba(0, 113, 227, 0.18)" />
+                      <stop offset="100%" stopColor="rgba(0, 113, 227, 0)" />
+                    </radialGradient>
+                    <linearGradient id="lpBentoStageFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stopColor="#2c2c2e" />
+                      <stop offset="100%" stopColor="#161618" />
+                    </linearGradient>
+                    <linearGradient id="lpBentoStageEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
+                      <stop offset="50%" stopColor="#0071e3" stopOpacity="1" />
+                      <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.45" />
+                    </linearGradient>
+                  </defs>
 
-                {BENTO_SEATS.map((seat) => (
-                  <g key={seat.id}>
-                    <rect
-                      x={seat.x - 13}
-                      y={seat.y - 10}
-                      width="26"
-                      height="20"
-                      rx="5"
-                      className={
-                        seat.highlight
-                          ? 'lp-svg-seat lp-svg-seat--pulse'
-                          : seat.taken
-                            ? 'lp-svg-seat lp-svg-seat--taken'
-                            : 'lp-svg-seat lp-svg-seat--avail'
-                      }
-                      style={
-                        seat.highlight
-                          ? { animationDelay: `${(seat.id % 5) * 450}ms` }
-                          : undefined
-                      }
-                    />
-                  </g>
-                ))}
-              </svg>
+                  <ellipse cx="220" cy="36" rx="142" ry="20" fill="url(#lpBentoStageGlow)" />
+
+                  <path
+                    d="M 130 6 H 310 Q 316 6 315 12 L 308 24 Q 307 28 302 29 Q 220 38 138 29 Q 133 28 132 24 L 125 12 Q 124 6 130 6 Z"
+                    fill="url(#lpBentoStageFill)"
+                  />
+                  <line
+                    x1="133"
+                    y1="7"
+                    x2="307"
+                    y2="7"
+                    stroke="rgba(255, 255, 255, 0.16)"
+                    strokeWidth="1"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 138 29 Q 220 38 302 29"
+                    fill="none"
+                    stroke="url(#lpBentoStageEdge)"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x="220"
+                    y="22"
+                    textAnchor="middle"
+                    fill="#ffffff"
+                    fontFamily="var(--font-sans)"
+                    fontSize="8.5"
+                    fontWeight="700"
+                    letterSpacing="2.8"
+                  >
+                    STAGE
+                  </text>
+
+                  <path
+                    d="M 42 69 Q 220 82 398 69"
+                    fill="none"
+                    stroke="rgba(0, 0, 0, 0.08)"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                  />
+
+                  <text x="18" y="52" textAnchor="middle" fill="#86868b" fontSize="8" fontWeight="700">A</text>
+                  <text x="18" y="80" textAnchor="middle" fill="#86868b" fontSize="8" fontWeight="700">B</text>
+                  <text x="18" y="108" textAnchor="middle" fill="#86868b" fontSize="8" fontWeight="700">C</text>
+                  <text x="422" y="52" textAnchor="middle" fill="#86868b" fontSize="8" fontWeight="700">A</text>
+                  <text x="422" y="80" textAnchor="middle" fill="#86868b" fontSize="8" fontWeight="700">B</text>
+                  <text x="422" y="108" textAnchor="middle" fill="#86868b" fontSize="8" fontWeight="700">C</text>
+
+                  {BENTO_SEATS.map((seat) => {
+                    if (seat.taken) {
+                      return (
+                        <g key={seat.id}>
+                          <rect
+                            x={seat.x - 13}
+                            y={seat.y - 9.5}
+                            width="26"
+                            height="19"
+                            rx="5"
+                            className="lp-svg-seat lp-svg-seat--taken"
+                          />
+                        </g>
+                      );
+                    }
+
+                    const isSelected = seat.id === selectedSeat.id;
+                    return (
+                      <g
+                        key={seat.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`เลือกที่นั่ง ${seat.id} โซน ${seat.zone}`}
+                        aria-pressed={isSelected}
+                        className="lp-svg-seat-hit"
+                        onClick={() => setSelectedSeatId(seat.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedSeatId(seat.id);
+                          }
+                        }}
+                      >
+                        {isSelected && (
+                          <rect
+                            x={seat.x - 16}
+                            y={seat.y - 12.5}
+                            width="32"
+                            height="25"
+                            rx="7"
+                            className="lp-svg-seat-halo"
+                          />
+                        )}
+                        <rect
+                          x={seat.x - 13}
+                          y={seat.y - 9.5}
+                          width="26"
+                          height="19"
+                          rx="5"
+                          className={
+                            isSelected
+                              ? 'lp-svg-seat lp-svg-seat--selected'
+                              : 'lp-svg-seat lp-svg-seat--avail'
+                          }
+                        />
+                        {isSelected && (
+                          <text
+                            x={seat.x}
+                            y={seat.y + 2.5}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontFamily="var(--font-sans)"
+                            fontSize="7"
+                            fontWeight="700"
+                            pointerEvents="none"
+                          >
+                            {seat.id}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
             </div>
           </BentoCard>
 
-          {/* Row 1 Card 2: Half (3 cols desktop) — Real-time Sync & Security */}
+          {/* Row 1 Card 2: Half — Real-time Sync & Security */}
           <BentoCard className="lp-bento-card--half" delay={80}>
             <div className="lp-bento-card__copy">
               <span className="lp-bento-pill">
@@ -124,24 +310,36 @@ export function FeatureBento() {
             </div>
 
             <div className="lp-bento-visual lp-bento-visual--sync" aria-hidden="true">
-              <div className="lp-sync-cards">
-                <div className="lp-sync-chip">
-                  <span className="lp-sync-ring" />
-                  <div>
-                    <strong>Live Sync · 5s</strong>
-                    <span>อัปเดตผังที่นั่งและยอดเช็กอินอัตโนมัติ</span>
+              <div className="lp-bento-sync-window">
+                <div className="lp-bento-sync-head">
+                  <div className="lp-bento-sync-title">
+                    <strong>Live Sync</strong>
+                    <span className="lp-bento-sync-interval">ทุก 5 วิ</span>
                   </div>
+                  <span className="lp-bento-sync-live">เชื่อมต่อแล้ว</span>
+                  <span className="lp-bento-sync-bar">
+                    <span className="lp-bento-sync-bar__fill" />
+                  </span>
                 </div>
-                <div className="lp-sync-badges">
-                  <span className="badge badge--success">✓ 1 บัญชี / 1 บัตรต่องาน</span>
-                  <span className="badge badge--info">🔒 ตรวจสิทธิ์ระดับฐานข้อมูล (RLS)</span>
-                  <span className="badge badge--meta">↺ คืนที่นั่งทันทีเมื่อยกเลิก</span>
+
+                <div className="lp-bento-sync-list">
+                  {SYNC_CHECKS.map((item) => (
+                    <div key={item.tag} className="lp-bento-sync-row">
+                      <span className={`lp-bento-sync-icon lp-bento-sync-icon--${item.tone}`}>
+                        <Icon name={item.icon} size={14} />
+                      </span>
+                      <span className="lp-bento-sync-label">{item.label}</span>
+                      <span className={`lp-bento-sync-tag lp-bento-sync-tag--${item.tone}`}>
+                        {item.tag}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           </BentoCard>
 
-          {/* Row 2 Card 3: Third (2 cols desktop) — Apple Wallet Digital QR Pass */}
+          {/* Row 2 Card 3: Third — Apple Wallet Digital QR Pass */}
           <BentoCard className="lp-bento-card--third" delay={140}>
             <div className="lp-bento-card__copy">
               <span className="lp-bento-pill">
@@ -154,26 +352,60 @@ export function FeatureBento() {
               </p>
             </div>
 
-            <div className="lp-bento-visual lp-bento-visual--pass" aria-hidden="true">
-              <div className="lp-mini-wallet">
-                <div className="lp-mini-wallet__sheen" />
-                <div className="lp-mini-wallet__top">
-                  <strong>PULSE PASS</strong>
-                  <span className="badge badge--success">✓ Valid</span>
-                </div>
-                <div className="lp-mini-wallet__body">
-                  <span>Seat A04 · Front Stage</span>
-                  <div className="badge-row">
-                    <span className="badge badge--success">✓ Valid</span>
-                    <span className="badge badge--info">★ Used</span>
-                    <span className="badge badge--danger">✕ Cancelled</span>
+            <div className="lp-bento-visual lp-bento-visual--pass" aria-label="ตัวอย่างบัตร QR ดิจิทัล">
+              <div className="lp-bento-pass-wrap">
+                <div className={`lp-bento-pass lp-bento-pass--${passStatus}`}>
+                  <div className="lp-bento-pass__head">
+                    <div className="lp-bento-pass__sheen" aria-hidden="true" />
+                    <span className="lp-bento-pass__brand">
+                      <span className="lp-bento-pass__dot" aria-hidden="true" />
+                      <span>PULSE PASS</span>
+                    </span>
+                    <span className={`lp-bento-pass__status lp-bento-pass__status--${passStatus}`}>
+                      {activePass.label}
+                    </span>
                   </div>
+
+                  <div className="lp-bento-pass__tear" aria-hidden="true" />
+
+                  <div className="lp-bento-pass__body">
+                    <div className="lp-bento-pass__meta">
+                      <strong>Soundwave Night</strong>
+                      <span className="lp-bento-pass__seat">Seat A04 · Zone A</span>
+                      <span className="lp-bento-pass__hint">{activePass.hint}</span>
+                      <code className="lp-bento-pass__code">TKT-8924A</code>
+                    </div>
+                    <div className="lp-bento-pass__qr">
+                      <QRCodeSVG
+                        value="PULSE-TKT-8924A"
+                        size={50}
+                        level="M"
+                        fgColor="#1d1d1f"
+                        bgColor="#ffffff"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lp-bento-pass-switch" role="tablist" aria-label="สถานะตัวอย่างของบัตร">
+                  {PASS_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={passStatus === key}
+                      className={`lp-bento-pass-btn ${passStatus === key ? 'lp-bento-pass-btn--active' : ''}`}
+                      onClick={() => setPassStatus(key)}
+                    >
+                      {PASS_STATES[key].tab}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
           </BentoCard>
 
-          {/* Row 2 Card 4: Third (2 cols desktop) — Staff Scanner */}
+          {/* Row 2 Card 4: Third — Staff Scanner */}
           <BentoCard className="lp-bento-card--third" delay={200}>
             <div className="lp-bento-card__copy">
               <span className="lp-bento-pill lp-bento-pill--staff">
@@ -187,21 +419,47 @@ export function FeatureBento() {
             </div>
 
             <div className="lp-bento-visual lp-bento-visual--scanner" aria-hidden="true">
-              <div className="lp-mini-viewfinder">
-                <span className="lp-vf-corner lp-vf-corner--tl" />
-                <span className="lp-vf-corner lp-vf-corner--tr" />
-                <span className="lp-vf-corner lp-vf-corner--bl" />
-                <span className="lp-vf-corner lp-vf-corner--br" />
-                <span className="lp-vf-laser" />
-                <div className="lp-vf-center">
-                  <Icon name="qrCode" size={28} />
+              <div className="lp-bento-scanner">
+                <div className="lp-bento-scanner__hud">
+                  <span className="lp-bento-scanner__rec-wrap">
+                    <span>LIVE CAMERA</span>
+                  </span>
+                  <span className="lp-bento-scanner__gate">GATE A</span>
+                </div>
+
+                <div className="lp-bento-scanner__stage">
+                  <div className="lp-bento-reticle">
+                    <span className="lp-bento-reticle__c lp-bento-reticle__c--tl" />
+                    <span className="lp-bento-reticle__c lp-bento-reticle__c--tr" />
+                    <span className="lp-bento-reticle__c lp-bento-reticle__c--bl" />
+                    <span className="lp-bento-reticle__c lp-bento-reticle__c--br" />
+                    <div className="lp-bento-reticle__qr">
+                      <QRCodeSVG
+                        value="PULSE-TKT-8924A"
+                        size={54}
+                        level="M"
+                        fgColor="#1d1d1f"
+                        bgColor="#ffffff"
+                      />
+                    </div>
+                    <span className="lp-bento-reticle__laser" />
+                  </div>
+                </div>
+
+                <div className="lp-bento-scanner__toast">
+                  <span className="lp-bento-scanner__toast-left">
+                    <span className="lp-bento-scanner__ok">
+                      <Icon name="check" size={11} />
+                    </span>
+                    <strong>พร้อมเช็กอิน</strong>
+                  </span>
                   <code>TKT-8924A</code>
                 </div>
               </div>
             </div>
           </BentoCard>
 
-          {/* Row 2 Card 5: Third (2 cols desktop) — 3 Registration Modes */}
+          {/* Row 2 Card 5: Third — 3 Registration Modes */}
           <BentoCard className="lp-bento-card--third" delay={260}>
             <div className="lp-bento-card__copy">
               <span className="lp-bento-pill lp-bento-pill--org">
@@ -214,19 +472,52 @@ export function FeatureBento() {
               </p>
             </div>
 
-            <div className="lp-bento-visual lp-bento-visual--modes" aria-hidden="true">
-              <div className="lp-mode-chips">
-                <span className="badge badge--meta">ไม่จำกัด</span>
-                <span className="badge badge--info">จำกัดจำนวน</span>
-                <span className="badge badge--accent">เลือกที่นั่ง</span>
-              </div>
-              <div className="lp-capacity-meter">
-                <div className="lp-capacity-meter__labels">
-                  <span>โควตาที่นั่งถูกจอง</span>
-                  <strong>32 / 36</strong>
+            <div className="lp-bento-visual lp-bento-visual--modes" aria-label="ตัวอย่างโหมดการรับสมัคร">
+              <div className="lp-bento-modes-window">
+                <div className="lp-bento-seg" role="tablist" aria-label="เลือกรูปแบบการรับสมัคร">
+                  {MODE_KEYS.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={capacityMode === key}
+                      className={`lp-bento-seg__btn ${capacityMode === key ? 'lp-bento-seg__btn--active' : ''}`}
+                      onClick={() => setCapacityMode(key)}
+                    >
+                      {CAPACITY_MODES[key].tab}
+                    </button>
+                  ))}
                 </div>
-                <div className="progress-bar">
-                  <div className="progress-bar__fill lp-animated-fill" />
+
+                <div key={capacityMode} className="lp-bento-modes-body lp-role-enter">
+                  <div className="lp-bento-modes-top">
+                    <span>{activeMode.title}</span>
+                    <span className={`lp-bento-modes-pill lp-bento-modes-pill--${activeMode.pillTone}`}>
+                      {activeMode.pill}
+                    </span>
+                  </div>
+
+                  <div className="lp-bento-modes-count">
+                    <strong>{activeMode.value}</strong>
+                    <span>{activeMode.percent}</span>
+                  </div>
+
+                  <div className="progress-bar">
+                    <div className={`progress-bar__fill lp-bento-fill--${capacityMode}`} />
+                  </div>
+
+                  {capacityMode === 'seated' && (
+                    <div className="lp-bento-seat-dots" aria-hidden="true">
+                      {SEAT_DOTS.map((taken, idx) => (
+                        <span
+                          key={idx}
+                          className={`lp-bento-seat-dot ${taken ? 'lp-bento-seat-dot--taken' : 'lp-bento-seat-dot--avail'}`}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  <span className="lp-bento-modes-foot">{activeMode.foot}</span>
                 </div>
               </div>
             </div>
