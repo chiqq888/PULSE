@@ -8,7 +8,7 @@ export function getSeatNumber(seat) {
   return Number(seat.number ?? seat.id?.split('-').at(-1));
 }
 
-export function getSeatView(seat) {
+export function getSeatPlacement(seat) {
   const meta = getImpactZoneMeta(seat?.zone);
   if (!meta) return null;
   if (!/^[A-Z]$/.test(seat.row)) return null;
@@ -26,7 +26,12 @@ export function getSeatView(seat) {
   const row = rowLayout(meta, rowIndex);
   if (number > (legacy ? 6 : row.count)) return null;
   const column = legacy ? Math.round((number - 1) * (row.count - 1) / 5) : number - 1;
-  const eye = chairPosition(row, column);
-  eye.y += EYE_HEIGHT;
-  return eye;
+  const pos = chairPosition(row, column);
+  return { ...pos, yaw: row.yaw, rowIndex, number };
+}
+
+export function getSeatView(seat) {
+  const placed = getSeatPlacement(seat);
+  if (!placed) return null;
+  return { x: placed.x, y: placed.y + EYE_HEIGHT, z: placed.z };
 }

@@ -2,9 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, InstancedMesh, Raycaster, Scene, Vector3 } from 'three';
 import { addHall } from '../src/components/impact/hall.js';
-import { getSeatView, STAGE_FOCUS } from '../src/components/impact/layout.js';
+import { getSeatPlacement, getSeatView, STAGE_FOCUS } from '../src/components/impact/layout.js';
 import { rowLayout, TIERS } from '../src/utils/impactRows.js';
-import { cloneSeatsFromTemplate, getDraftSeats, IMPACT_ARENA_ZONES, getImpactZoneMeta } from '../src/utils/seatTemplates.js';
+import {
+  applyDevImpactArenaMock,
+  cloneSeatsFromTemplate,
+  getDraftSeats,
+  getImpactZoneMeta,
+  IMPACT_ARENA_ZONES,
+  isDevImpactArenaEvent,
+} from '../src/utils/seatTemplates.js';
 import { getEventTicketStats } from '../src/utils/capacityUtils.js';
 
 const seats = cloneSeatsFromTemplate('impact-arena');
@@ -157,4 +164,97 @@ test('availability uses the actual snapshot and counts only active seats', () =>
   ]);
   assert.equal(stats.remainingLabel, '11,998 / 12,000');
   assert.equal(stats.occupiedSeatIds.size, 2);
+});
+
+test('localhost dev mock upgrades 528-seat IMPACT ARENA events to 12,000 seats without affecting production or other layouts', () => {
+  const legacyImpactSeats = seats.filter((s) => s.number <= 6 && s.y <= (s.zone.startsWith('A') ? 3 : 2));
+  assert.equal(legacyImpactSeats.length, 528);
+
+  const atlClub = {
+    id: 'EV-8a33522c-c849-4825-b3a3-81424ba2d146',
+    title: 'ATL CLUB: HOUSE MUSIC — NOVA EDIÇÃO',
+    description: 'Real description from Supabase',
+    venue: 'IMPACT Arena, เมืองทองธานี, นนทบุรี',
+    posterUrl: 'https://example.com/poster.jpg',
+    startsAt: '2027-06-20T12:00:00+00:00',
+    endsAt: '2027-06-20T22:00:00+00:00',
+    status: 'published',
+    registrationMode: 'seated',
+    seatTemplateId: 'impact-arena',
+    seats: legacyImpactSeats,
+  };
+
+  // In DEV mode, upgrades to 12,000 seats across 42 zones while preserving Supabase metadata
+  assert.equal(isDevImpactArenaEvent(atlClub, true), true);
+  const upgraded = applyDevImpactArenaMock(atlClub, true);
+  assert.equal(upgraded.isDevImpactMock, true);
+  assert.equal(upgraded.seats.length, 12000);
+  assert.equal(new Set(upgraded.seats.map((s) => s.zone)).size, 42);
+  assert.equal(upgraded.id, atlClub.id);
+  assert.equal(upgraded.title, atlClub.title);
+  assert.equal(upgraded.description, atlClub.description);
+  assert.equal(upgraded.venue, atlClub.venue);
+  assert.equal(upgraded.posterUrl, atlClub.posterUrl);
+  assert.equal(upgraded.startsAt, atlClub.startsAt);
+  assert.equal(upgraded.endsAt, atlClub.endsAt);
+  // Idempotent on already-upgraded mock event
+  assert.equal(applyDevImpactArenaMock(upgraded, true), upgraded);
+
+  // In Production mode (isDev = false), leaves event untouched
+  assert.equal(isDevImpactArenaEvent(atlClub, false), false);
+  const prodEvent = applyDevImpactArenaMock(atlClub, false);
+  assert.equal(prodEvent, atlClub);
+  assert.equal(prodEvent.seats.length, 528);
+
+  // Other templates and registration modes are never touched in DEV mode
+  const grandArena = {
+    id: 'EV-GRAND',
+    registrationMode: 'seated',
+    seatTemplateId: 'grand-arena',
+    seats: cloneSeatsFromTemplate('grand-arena'),
+  };
+  const curvedHall = {
+    id: 'EV-CURVED',
+    registrationMode: 'seated',
+    seatTemplateId: 'curved-hall',
+    seats: cloneSeatsFromTemplate('curved-hall'),
+  };
+  const limitedEvent = { id: 'EV-LIM', registrationMode: 'limited', capacity: 100, seats: [] };
+  const unlimitedEvent = { id: 'EV-UNL', registrationMode: 'unlimited', seats: [] };
+
+  for (const other of [grandArena, curvedHall, limitedEvent, unlimitedEvent]) {
+    assert.equal(isDevImpactArenaEvent(other, true), false);
+    assert.equal(applyDevImpactArenaMock(other, true), other);
+  }
+});
+
+test('getSeatPlacement provides exact spatial layout coordinates and orientation for all 12,000 seats', () => {
+  for (const seat of seats) {
+    const placed = getSeatPlacement(seat);
+    assert.ok(placed, seat.id);
+    assert.ok([placed.x, placed.y, placed.z, placed.yaw].every(Number.isFinite), seat.id);
+  }
+
+  // Corner wedge Zone O widens from 24 seats in Row A to 45 seats in Row T at ~67.5 deg
+  const oRowA = seats.filter((s) => s.zone === 'O' && s.row === 'A');
+  const oRowT = seats.filter((s) => s.zone === 'O' && s.row === 'T');
+  assert.equal(oRowA.length, 24);
+  assert.equal(oRowT.length, 45);
+  const oFirstA = getSeatPlacement(oRowA[0]);
+  const oLastA = getSeatPlacement(oRowA.at(-1));
+  const oFirstT = getSeatPlacement(oRowT[0]);
+  const oLastT = getSeatPlacement(oRowT.at(-1));
+  assert.ok(Math.abs((oFirstA.yaw * 180) / Math.PI - 67.5) < 1);
+  assert.ok(Math.hypot(oLastT.x - oFirstT.x, oLastT.z - oFirstT.z) > Math.hypot(oLastA.x - oFirstA.x, oLastA.z - oFirstA.z));
+
+  // Floor Zone A1 preserves the center walkway aisle (> 1.4m gap between seats 12 and 13)
+  const a1Seat12 = getSeatPlacement(seats.find((s) => s.id === 'A1-A-12'));
+  const a1Seat13 = getSeatPlacement(seats.find((s) => s.id === 'A1-A-13'));
+  assert.ok(a1Seat13.x - a1Seat12.x > 1.8);
+
+  // Opposite side stands B and T face ±90° toward the center arena
+  const bSeat = getSeatPlacement(seats.find((s) => s.id === 'B-A-01'));
+  const tSeat = getSeatPlacement(seats.find((s) => s.id === 'T-A-01'));
+  assert.ok(Math.abs((bSeat.yaw * 180) / Math.PI + 90) < 0.1);
+  assert.ok(Math.abs((tSeat.yaw * 180) / Math.PI - 90) < 0.1);
 });

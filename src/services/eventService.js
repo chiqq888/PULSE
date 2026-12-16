@@ -1,7 +1,7 @@
 import { ApiError, queryDatabaseRecord, queryDatabaseRows } from './apiClient';
 import { getSupabase } from './supabaseClient';
 import { generateEventId } from '../utils/idUtils';
-import { cloneSeatsFromTemplate, getDraftSeats } from '../utils/seatTemplates';
+import { applyDevImpactArenaMock, cloneSeatsFromTemplate, getDraftSeats } from '../utils/seatTemplates';
 import { validateEventDraft, validateEventForPublish } from '../utils/validation';
 
 function normalizeRegistrationFields(formData) {
@@ -59,10 +59,14 @@ export async function getEvents({ signal, scope = 'public', userId, includeOwned
     const byId = new Map(previous.map((event) => [event.id, event]));
     if (revisions.every((row) => sameRevision(byId.get(row.id), row))) {
       // Use the fresh list and staff assignments even if the events did not change.
-      return revisions.map((row) => ({ ...byId.get(row.id), ...row }));
+      return revisions.map((row) => {
+        const merged = { ...byId.get(row.id), ...row };
+        return scope === 'public' ? applyDevImpactArenaMock(merged) : merged;
+      });
     }
   }
-  return read('*');
+  const rows = await read('*');
+  return scope === 'public' ? rows.map((row) => applyDevImpactArenaMock(row)) : rows;
 }
 
 export async function getEventById(eventId, { signal, scope = 'public', userId, previous } = {}) {
@@ -77,7 +81,8 @@ export async function getEventById(eventId, { signal, scope = 'public', userId, 
     const revision = await read(EVENT_REVISION);
     if (sameRevision(previous, revision)) return previous;
   }
-  return read('*');
+  const record = await read('*');
+  return scope === 'public' ? applyDevImpactArenaMock(record) : record;
 }
 
 function getEventFields(formData) {

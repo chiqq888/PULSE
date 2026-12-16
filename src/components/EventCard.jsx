@@ -17,7 +17,7 @@ export function EventCard({ event, categoryName, stats }) {
     if (full) {
       availabilityText = 'เต็มแล้ว';
     } else {
-      availabilityText = `ว่าง ${stats.remaining}/${stats.totalCapacity}`;
+      availabilityText = `ว่าง ${stats.remaining.toLocaleString('en-US')}/${stats.totalCapacity.toLocaleString('en-US')}`;
     }
   }
 

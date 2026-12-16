@@ -10,7 +10,6 @@ function Preview() {
   const [selected, setSelected] = useState(null);
   return (
     <SeatMap
-      preview
       templateId="impact-arena"
       seats={seats}
       selectedSeatId={selected}

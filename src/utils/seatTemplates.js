@@ -229,6 +229,24 @@ export function getDraftSeats(event) {
   return original ? cloneSeatsFromTemplate(seatTemplateId) : seats;
 }
 
+export function isDevImpactArenaEvent(event, isDev = Boolean(import.meta.env?.DEV)) {
+  if (!isDev || !event || event.registrationMode !== 'seated') return false;
+  return isImpactArenaLayout(event.seatTemplateId, event.seats);
+}
+
+export function applyDevImpactArenaMock(event, isDev = Boolean(import.meta.env?.DEV)) {
+  if (!isDevImpactArenaEvent(event, isDev)) return event;
+  if (Array.isArray(event.seats) && event.seats.length === 12000 && event.isDevImpactMock) {
+    return event;
+  }
+  return {
+    ...event,
+    seatTemplateId: event.seatTemplateId || 'impact-arena',
+    seats: cloneSeatsFromTemplate('impact-arena'),
+    isDevImpactMock: true,
+  };
+}
+
 export function getZoneLabel(zone) {
   const map = {
     A: 'Zone A · Front Stage',

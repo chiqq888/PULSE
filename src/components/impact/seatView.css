@@ -32,6 +32,8 @@
 
 .pov-window:modal {
   position: fixed;
+  inset: 0;
+  z-index: 100;
   --inset: clamp(16px, 2.3vw, 40px);
   --control: 46px;
   width: 100%;
@@ -175,6 +177,7 @@ html:has(.pov-window:modal) {
 .pov-seat strong { font-size: 1rem; color: white; font-variant-numeric: tabular-nums; }
 .pov-location .pov-control:last-child svg { transform: rotate(180deg); }
 
+.pov-intro { margin: 0 0 10px; font-size: 0.88rem; font-weight: 600; color: var(--text-primary); }
 .pov-hint { margin: 8px 0 0; font-size: 0.78rem; }
 
 @container (min-width: 850px) {
@@ -204,6 +207,6 @@ html:has(.pov-window:modal) {
 
 @container (max-width: 345px) {
   .pov-look, .pov-zoom { display: flex; flex-direction: row; }
-  .pov-look { bottom: calc(var(--inset) + 52px); }
+  .pov-look { bottom: calc(var(--inset) + 56px); }
   .pov-heading img { display: none; }
 }

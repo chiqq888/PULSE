@@ -1,24 +1,42 @@
-import { useMemo, useState } from 'react';
-import { Icon } from './Icon';
-import { ZoneSeats } from './impact/ZoneSeats';
+import { useEffect, useMemo, useState } from 'react';
+import { SeatView } from './impact/SeatView';
+import { ImpactArenaMap } from './impact/ZoneSeats';
 import { getSeatView } from './impact/layout';
 import { SeatButton } from './SeatButton';
 import { SeatLegend } from './SeatLegend';
 import {
-  IMPACT_ARENA_OVERVIEW_VIEWBOX,
-  IMPACT_ARENA_ZONES,
   SEAT_MAP_VIEWBOX,
-  getImpactZoneMeta,
   getZoneLabel,
   isImpactArenaLayout,
 } from '../utils/seatTemplates';
 
-function centerActiveZone(button) {
-  if (!button) return;
-  const bar = button.parentElement;
-  if (bar.scrollWidth > bar.clientWidth) {
-    bar.scrollLeft = button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2;
+function pickRepresentativeSeat(candidateSeats, occupiedSeatIds) {
+  const valid = candidateSeats.filter((s) => getSeatView(s));
+  if (valid.length === 0) return null;
+
+  const byRow = new Map();
+  for (const seat of valid) {
+    if (!byRow.has(seat.row)) byRow.set(seat.row, []);
+    byRow.get(seat.row).push(seat);
   }
+  const rows = [...byRow.values()];
+  const targetRow = rows[Math.min(rows.length - 1, Math.floor(rows.length * 0.3))];
+  const midIdx = Math.floor((targetRow.length - 1) / 2);
+
+  let best = null;
+  let bestDist = Infinity;
+  targetRow.forEach((seat, idx) => {
+    if (!occupiedSeatIds.has(seat.id)) {
+      const dist = Math.abs(idx - midIdx);
+      if (dist < bestDist) {
+        best = seat;
+        bestDist = dist;
+      }
+    }
+  });
+  if (best) return best;
+
+  return valid.find((s) => !occupiedSeatIds.has(s.id)) || targetRow[midIdx] || valid[0];
 }
 
 export function SeatMap({
@@ -28,7 +46,6 @@ export function SeatMap({
   templateId = null,
   onSelectSeat,
   readOnly = false,
-  preview = false,
   disabled = false,
 }) {
   const isImpactArena = useMemo(
@@ -36,8 +53,13 @@ export function SeatMap({
     [templateId, seats]
   );
 
+  useEffect(() => {
+    if (isImpactArena && !readOnly) {
+      void import('./impact/viewer.js').catch(() => {});
+    }
+  }, [isImpactArena, readOnly]);
+
   const [activeZone, setActiveZone] = useState(null);
-  const [hoveredZone, setHoveredZone] = useState(null);
 
   const { zonesInfo, zoneByCode, rowsInfo } = useMemo(() => {
     const zoneMap = new Map();
@@ -95,19 +117,34 @@ export function SeatMap({
   const resolvedActiveZone =
     isImpactArena && activeZone && zoneByCode.has(activeZone) ? activeZone : null;
 
-  const activeZoneMeta = resolvedActiveZone ? getImpactZoneMeta(resolvedActiveZone) : null;
-
   const activeZoneSeats = useMemo(() => {
     if (!resolvedActiveZone) return [];
     return seats.filter((s) => s.zone === resolvedActiveZone).sort((a, b) => a.y - b.y || a.x - b.x);
   }, [seats, resolvedActiveZone]);
 
-  const sameTierZones = useMemo(() => {
-    if (!activeZoneMeta) return [];
-    return IMPACT_ARENA_ZONES.filter(
-      (meta) => meta.tier === activeZoneMeta.tier && zoneByCode.has(meta.zone)
-    );
-  }, [activeZoneMeta, zoneByCode]);
+  const defaultOverviewSeat = useMemo(() => {
+    if (!isImpactArena || readOnly) return null;
+    const centerStand = seats.filter((s) => s.zone === 'SK').sort((a, b) => a.y - b.y || a.x - b.x);
+    return pickRepresentativeSeat(centerStand.length ? centerStand : seats, occupiedSeatIds);
+  }, [isImpactArena, readOnly, seats, occupiedSeatIds]);
+
+  const activeZonePreviewSeat = useMemo(() => {
+    if (!isImpactArena || readOnly || !resolvedActiveZone) return null;
+    return pickRepresentativeSeat(activeZoneSeats, occupiedSeatIds);
+  }, [isImpactArena, readOnly, resolvedActiveZone, activeZoneSeats, occupiedSeatIds]);
+
+  const povSeatsByZone = useMemo(() => {
+    if (!isImpactArena || readOnly) return new Map();
+    const map = new Map();
+    for (const seat of seats) {
+      if (!map.has(seat.zone)) map.set(seat.zone, []);
+      map.get(seat.zone).push(seat);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.y - b.y || a.x - b.x);
+    }
+    return map;
+  }, [isImpactArena, readOnly, seats]);
 
   if (!Array.isArray(seats) || seats.length === 0) {
     return (
@@ -117,392 +154,80 @@ export function SeatMap({
     );
   }
 
-  // Impact Arena 2-Step Map (Overview -> Zone Seat Picker)
+  // Impact Arena Unified Zoomable Map + Persistent 360° POV Below
   if (isImpactArena) {
-    const hoveredMeta = hoveredZone ? getImpactZoneMeta(hoveredZone) : null;
-    const hoveredStats = hoveredZone ? zoneByCode.get(hoveredZone) : null;
-    const activeStats = resolvedActiveZone ? zoneByCode.get(resolvedActiveZone) : null;
-    const canReturnToView = !readOnly && selectedSeat && !occupiedSeatIds.has(selectedSeat.id)
-      ? getSeatView(selectedSeat)
-      : null;
+    const hasValidSelected = Boolean(
+      selectedSeat && !occupiedSeatIds.has(selectedSeat.id) && getSeatView(selectedSeat)
+    );
+    const viewedSeat = resolvedActiveZone
+      ? (hasValidSelected && selectedSeat.zone === resolvedActiveZone
+        ? selectedSeat
+        : (activeZonePreviewSeat || (hasValidSelected ? selectedSeat : null) || defaultOverviewSeat))
+      : (hasValidSelected ? selectedSeat : defaultOverviewSeat);
+    const isPreviewView = !hasValidSelected || viewedSeat?.id !== selectedSeat?.id;
+    const viewedEye = !readOnly && viewedSeat ? getSeatView(viewedSeat) : null;
+    const povZoneSeats = viewedSeat ? (povSeatsByZone.get(viewedSeat.zone) || []) : [];
 
     return (
       <div className="seat-map-wrapper">
-        <div className="seat-map-header">
-          {resolvedActiveZone ? (
-            <SeatLegend />
-          ) : (
-            <div className="impact-tier-legend" aria-label="คำอธิบายระดับโซน Impact Arena">
-              <span className="impact-tier-legend__item">
-                <span className="impact-tier-swatch impact-tier-swatch--floor" />
-                <span>Floor (A1–A4)</span>
-              </span>
-              <span className="impact-tier-legend__item">
-                <span className="impact-tier-swatch impact-tier-swatch--level2" />
-                <span>Level 2 (SB–ST)</span>
-              </span>
-              <span className="impact-tier-legend__item">
-                <span className="impact-tier-swatch impact-tier-swatch--level3" />
-                <span>Level 3 (B–T)</span>
-              </span>
-              <span className="impact-tier-legend__item">
-                <span className="impact-tier-swatch impact-tier-swatch--full" />
-                <span>เต็มแล้ว</span>
-              </span>
-            </div>
-          )}
-
-          {!readOnly && (
-            <div className="seat-map-selected-chip" aria-live="polite">
-              {selectedSeat ? (
-                <span className="impact-selection">
-                  <span>ที่นั่งที่เลือก: <strong>{selectedSeat.label}</strong></span>
-                  {canReturnToView && selectedSeat.zone !== resolvedActiveZone && (
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--xs"
-                      onClick={() => setActiveZone(selectedSeat.zone)}
-                    >
-                      <Icon name="camera" /> ดูมุมมอง 360°
-                    </button>
-                  )}
-                </span>
-              ) : (
-                <span className="icon-text">
-                  <Icon name="camera" />
-                  {resolvedActiveZone
-                    ? 'เลือกที่นั่งว่างเพื่อดูมุมมอง 360°'
-                    : 'เลือกโซนและที่นั่งเพื่อดูมุมมอง 360°'}
-                </span>
-              )}
-            </div>
-          )}
+        <div className="impact-tier-legend" aria-label="คำอธิบายผังที่นั่ง Impact Arena">
+          <span className="impact-tier-legend__item">
+            <span className="impact-tier-swatch impact-tier-swatch--floor" />
+            <span>Floor</span>
+          </span>
+          <span className="impact-tier-legend__item">
+            <span className="impact-tier-swatch impact-tier-swatch--level2" />
+            <span>Level 2</span>
+          </span>
+          <span className="impact-tier-legend__item">
+            <span className="impact-tier-swatch impact-tier-swatch--level3" />
+            <span>Level 3</span>
+          </span>
+          <span className="impact-tier-legend__item">
+            <span className="impact-tier-swatch impact-tier-swatch--avail" />
+            <span>ว่าง</span>
+          </span>
+          <span className="impact-tier-legend__item">
+            <span className="impact-tier-swatch impact-tier-swatch--selected" />
+            <span>เลือกแล้ว</span>
+          </span>
+          <span className="impact-tier-legend__item">
+            <span className="impact-tier-swatch impact-tier-swatch--full" />
+            <span>เต็ม / จองแล้ว</span>
+          </span>
         </div>
 
-        {!resolvedActiveZone ? (
-          <div className="impact-arena-overview">
-            <div className="impact-hover-bar" aria-live="polite">
-              {hoveredMeta && hoveredStats ? (
-                <span>
-                  <strong>Zone {hoveredMeta.zone}</strong> · {hoveredMeta.tierLabel} —{' '}
-                  {hoveredStats.available > 0 ? (
-                    <span className="impact-hover-bar__avail">
-                      ว่าง {hoveredStats.available}/{hoveredStats.total} ที่นั่ง
-                    </span>
-                  ) : (
-                    <span className="impact-hover-bar__full">เต็มแล้ว</span>
-                  )}
-                </span>
-              ) : (
-                <span className="text-muted">
-                  ชี้หรือคลิกที่โซนบนผังอิมแพ็ค อารีน่าเพื่อดูและเลือกที่นั่ง (ทั้งหมด 42 โซน)
-                </span>
-              )}
-            </div>
+        <ImpactArenaMap
+          activeZone={resolvedActiveZone}
+          onActiveZoneChange={setActiveZone}
+          zoneByCode={zoneByCode}
+          activeZoneSeats={activeZoneSeats}
+          selectedSeat={selectedSeat}
+          previewSeat={isPreviewView && viewedSeat?.zone === resolvedActiveZone ? viewedSeat : null}
+          occupiedSeatIds={occupiedSeatIds}
+          readOnly={readOnly}
+          disabled={disabled}
+          onSelectSeat={onSelectSeat}
+        />
 
-            <div className="seat-map-scroll" tabIndex={0} aria-label="ผังรวมอิมแพ็ค อารีน่า เมืองทองธานี">
-              <div
-                className="impact-overview-canvas"
-                style={{
-                  aspectRatio: `${IMPACT_ARENA_OVERVIEW_VIEWBOX.width} / ${IMPACT_ARENA_OVERVIEW_VIEWBOX.height}`,
-                }}
-              >
-                <svg
-                  viewBox={`0 0 ${IMPACT_ARENA_OVERVIEW_VIEWBOX.width} ${IMPACT_ARENA_OVERVIEW_VIEWBOX.height}`}
-                  className="impact-overview-svg"
-                >
-                  {/* Octagonal IMPACT Arena Outer Architectural Shell */}
-                  <polygon
-                    points="12,86 888,86 888,438 806,612 630,694 270,694 94,612 12,438"
-                    fill="#ffffff"
-                    stroke="rgba(0, 0, 0, 0.08)"
-                    strokeWidth="1.5"
-                  />
-
-                  {/* Subtle Concourse Divider Ring between Level 2 & Level 3 */}
-                  <polygon
-                    points="116,96 784,96 784,436 730,540 622,590 278,590 170,540 116,436"
-                    fill="none"
-                    stroke="rgba(0, 0, 0, 0.05)"
-                    strokeWidth="1"
-                    strokeDasharray="4 4"
-                  />
-
-                  {/* Top Main Stage + LED Wings + Catwalk + B-Stage */}
-                  <rect x="216" y="34" width="48" height="42" rx="6" fill="#2c2c2e" />
-                  <text
-                    x="240"
-                    y="58"
-                    textAnchor="middle"
-                    fill="rgba(255,255,255,0.8)"
-                    fontFamily="var(--font-sans)"
-                    fontSize="9"
-                    fontWeight="700"
-                    letterSpacing="1"
-                  >
-                    LED
-                  </text>
-
-                  <rect x="636" y="34" width="48" height="42" rx="6" fill="#2c2c2e" />
-                  <text
-                    x="660"
-                    y="58"
-                    textAnchor="middle"
-                    fill="rgba(255,255,255,0.8)"
-                    fontFamily="var(--font-sans)"
-                    fontSize="9"
-                    fontWeight="700"
-                    letterSpacing="1"
-                  >
-                    LED
-                  </text>
-
-                  <rect x="270" y="18" width="360" height="58" rx="10" fill="#1d1d1f" />
-                  <line
-                    x1="284"
-                    y1="76"
-                    x2="616"
-                    y2="76"
-                    stroke="rgba(0, 113, 227, 0.72)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <text
-                    x="450"
-                    y="52"
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontFamily="var(--font-sans)"
-                    fontSize="15"
-                    fontWeight="700"
-                    letterSpacing="4"
-                  >
-                    STAGE
-                  </text>
-
-                  {/* Catwalk Runway & B-Stage */}
-                  <rect x="434" y="76" width="32" height="174" fill="#1d1d1f" />
-                  <rect x="408" y="248" width="84" height="48" rx="10" fill="#1d1d1f" />
-                  <line
-                    x1="416"
-                    y1="296"
-                    x2="484"
-                    y2="296"
-                    stroke="rgba(0, 113, 227, 0.72)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <text
-                    x="450"
-                    y="276"
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontFamily="var(--font-sans)"
-                    fontSize="10.5"
-                    fontWeight="700"
-                    letterSpacing="1.6"
-                  >
-                    B-STAGE
-                  </text>
-
-                  {/* FOH / Control Booth */}
-                  <rect
-                    x="382"
-                    y="374"
-                    width="136"
-                    height="42"
-                    rx="9"
-                    fill="#e5e5ea"
-                    stroke="rgba(0, 0, 0, 0.1)"
-                    strokeWidth="1"
-                  />
-                  <text
-                    x="450"
-                    y="399"
-                    textAnchor="middle"
-                    fill="#424245"
-                    fontFamily="var(--font-sans)"
-                    fontSize="10.5"
-                    fontWeight="700"
-                    letterSpacing="1"
-                  >
-                    FOH / CONTROL
-                  </text>
-
-                  {/* Concourse & Venue Labels */}
-                  <text
-                    x="450"
-                    y="495"
-                    textAnchor="middle"
-                    fill="#86868b"
-                    fontFamily="var(--font-sans)"
-                    fontSize="10.5"
-                    fontWeight="600"
-                    letterSpacing="2"
-                  >
-                    LEVEL 2 · LOWER STAND (SB–ST)
-                  </text>
-                  <text
-                    x="450"
-                    y="718"
-                    textAnchor="middle"
-                    fill="#6e6e73"
-                    fontFamily="var(--font-sans)"
-                    fontSize="11.5"
-                    fontWeight="700"
-                    letterSpacing="2.4"
-                  >
-                    IMPACT ARENA · MUANG THONG THANI (LEVEL 3: B–T)
-                  </text>
-
-                  {/* All 42 Interactive IMPACT Arena Zones */}
-                  {IMPACT_ARENA_ZONES.map((meta) => {
-                    const stats = zoneByCode.get(meta.zone);
-                    const total = stats?.total || 0;
-                    const available = stats?.available || 0;
-                    const isFull = total > 0 && available === 0;
-                    const hasSelectedSeat = selectedSeat?.zone === meta.zone;
-                    const isHovered = hoveredZone === meta.zone;
-
-                    const groupClasses = [
-                      'impact-zone-group',
-                      `impact-zone-group--${meta.tier}`,
-                      isFull ? 'impact-zone-group--full' : '',
-                      hasSelectedSeat ? 'impact-zone-group--selected' : '',
-                      isHovered ? 'impact-zone-group--hovered' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ');
-
-                    return (
-                      <g
-                        key={meta.zone}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`โซน ${meta.zone} (${meta.tierLabel}) ว่าง ${available} จาก ${total} ที่นั่ง`}
-                        className={groupClasses}
-                        onMouseEnter={() => setHoveredZone(meta.zone)}
-                        onMouseLeave={() => setHoveredZone((prev) => (prev === meta.zone ? null : prev))}
-                        onFocus={() => setHoveredZone(meta.zone)}
-                        onBlur={() => setHoveredZone((prev) => (prev === meta.zone ? null : prev))}
-                        onClick={() => {
-                          setHoveredZone(null);
-                          setActiveZone(meta.zone);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setHoveredZone(null);
-                            setActiveZone(meta.zone);
-                          }
-                        }}
-                      >
-                        {meta.shape === 'rect' ? (
-                          <rect
-                            x={meta.x}
-                            y={meta.y}
-                            width={meta.width}
-                            height={meta.height}
-                            rx={meta.tier === 'floor' ? 12 : 8}
-                            className="impact-zone-shape"
-                          />
-                        ) : (
-                          <polygon
-                            points={meta.points}
-                            strokeLinejoin="round"
-                            className="impact-zone-shape"
-                          />
-                        )}
-
-                        <text
-                          x={meta.labelX}
-                          y={meta.labelY - 3}
-                          textAnchor="middle"
-                          className="impact-zone-code"
-                          fontSize={meta.tier === 'floor' ? '18' : '13.5'}
-                        >
-                          {meta.zone}
-                        </text>
-                        <text
-                          x={meta.labelX}
-                          y={meta.labelY + 13}
-                          textAnchor="middle"
-                          className="impact-zone-count"
-                          fontSize={meta.tier === 'floor' ? '11' : '9.5'}
-                        >
-                          {isFull ? 'เต็ม' : `ว่าง ${available.toLocaleString('en-US')}`}
-                        </text>
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="impact-zone-detail">
-            <div className="impact-zone-detail-bar">
-              <button
-                type="button"
-                className="btn btn--secondary btn--sm"
-                onClick={() => setActiveZone(null)}
-              >
-                ← กลับไปผังรวม Impact Arena
-              </button>
-
-              <div className="impact-zone-detail-bar__info">
-                <strong>
-                  Zone {activeZoneMeta?.zone} · {activeZoneMeta?.tierLabel}
-                </strong>
-                <span className="text-muted text-sm">
-                  ว่าง {activeStats?.available ?? 0}/{activeStats?.total ?? 0} ที่นั่ง
-                </span>
-              </div>
-            </div>
-
-            {sameTierZones.length > 1 && (
-              <div className="impact-quick-zones" role="navigation" aria-label="สลับโซนในชั้นเดียวกัน">
-                {sameTierZones.map((meta) => {
-                  const zStats = zoneByCode.get(meta.zone);
-                  const isCurrent = meta.zone === resolvedActiveZone;
-                  const zFull = zStats && zStats.available === 0;
-                  return (
-                    <button
-                      key={meta.zone}
-                      ref={isCurrent ? centerActiveZone : null}
-                      type="button"
-                      aria-pressed={isCurrent}
-                      className={`impact-quick-pill${isCurrent ? ' impact-quick-pill--active' : ''}${zFull ? ' impact-quick-pill--full' : ''}`}
-                      onClick={() => setActiveZone(meta.zone)}
-                    >
-                      {meta.zone}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <ZoneSeats
-              key={resolvedActiveZone}
-              meta={activeZoneMeta}
-              seats={activeZoneSeats}
-              selected={selectedSeat?.zone === resolvedActiveZone ? selectedSeat : null}
-              occupied={occupiedSeatIds}
-              readOnly={readOnly}
-              disabled={disabled}
-              onSelect={onSelectSeat}
-              onMap={() => setActiveZone(null)}
-            />
-          </div>
+        {!readOnly && viewedEye && (
+          <SeatView
+            eye={viewedEye}
+            seat={viewedSeat}
+            isPreview={isPreviewView}
+            isOverview={!resolvedActiveZone}
+            zoneSeats={povZoneSeats}
+            occupiedSeatIds={occupiedSeatIds}
+            disabled={disabled}
+            onSelectSeat={(seatId) => {
+              if (disabled || readOnly || (seatId && occupiedSeatIds.has(seatId))) return;
+              onSelectSeat?.(seatId);
+            }}
+            onMap={() => setActiveZone(null)}
+            onOpenZone={(zone) => setActiveZone(zone)}
+          />
         )}
 
-        {!readOnly && (
-          <p className="seat-map-disclaimer">
-            {preview
-              ? 'ตัวอย่างผังที่นั่งสำหรับทดลองดูมุมมอง 360° ไม่มีการจองจริง'
-              : 'ที่นั่งจะถูกล็อกหลังยืนยันลงทะเบียนสำเร็จ (อัปเดตทุก 5 วินาที)'}
-          </p>
-        )}
       </div>
     );
   }

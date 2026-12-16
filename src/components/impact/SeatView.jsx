@@ -20,7 +20,7 @@ function MiniMap({ zone }) {
         <g key={meta.zone} className={`impact-zone-group--${meta.tier}`} fill="var(--tier-fill)" stroke="#181b27" strokeWidth="8">
           {meta.shape === 'poly'
             ? <polygon points={meta.points} />
-            : <rect x={meta.x} y={meta.y} width={meta.width} height={meta.height} rx="8" />}
+            : <rect x={meta.x} y={meta.y} width={meta.width} height={meta.height} />}
           {zone === meta.zone && (
             <circle cx={meta.labelX} cy={meta.labelY} r="48" stroke="white" strokeWidth="18" fill="#063568" />
           )}
@@ -30,7 +30,18 @@ function MiniMap({ zone }) {
   );
 }
 
-export function SeatView({ eye, seat, zoneSeats, occupiedSeatIds, disabled, onSelectSeat, onMap }) {
+export function SeatView({
+  eye,
+  seat,
+  isPreview = false,
+  isOverview = false,
+  zoneSeats,
+  occupiedSeatIds,
+  disabled,
+  onSelectSeat,
+  onMap,
+  onOpenZone,
+}) {
   const dialog = useRef(null);
   const canvas = useRef(null);
   const expandButton = useRef(null);
@@ -68,10 +79,6 @@ export function SeatView({ eye, seat, zoneSeats, occupiedSeatIds, disabled, onSe
     viewer?.setHouseLights(houseLights);
   }, [viewer, houseLights]);
 
-  useEffect(() => {
-    dialog.current.scrollIntoView({ block: 'nearest' });
-  }, []);
-
   // Promote the same canvas to the top layer, retaining the camera and GPU
   // resources. A modal dialog handles focus trapping and Escape on mobile too.
   function toggleSize() {
@@ -89,6 +96,7 @@ export function SeatView({ eye, seat, zoneSeats, occupiedSeatIds, disabled, onSe
 
   return (
     <div className="pov">
+      <p className="pov-intro">ตัวอย่างนั่งสำหรับทดลองดูมุมมอง 360°</p>
       <dialog
         open
         ref={dialog}
@@ -149,10 +157,16 @@ export function SeatView({ eye, seat, zoneSeats, occupiedSeatIds, disabled, onSe
               </div>
             </div>
             <div className="pov-location">
-              <button type="button" className="pov-overview" onClick={onMap} title="กลับไปผังรวม" aria-label="กลับไปผังรวม">
+              <button
+                type="button"
+                className="pov-overview"
+                onClick={() => (isOverview ? onOpenZone?.(seat.zone) : onMap?.())}
+                title={isOverview ? `ดูผังที่นั่งโซน ${seat.zone}` : 'กลับไปผังรวม'}
+                aria-label={isOverview ? `ดูผังที่นั่งโซน ${seat.zone}` : 'กลับไปผังรวม'}
+              >
                 <MiniMap zone={seat.zone} />
               </button>
-              <div className="pov-seat" aria-live="polite">
+              <div className="pov-seat" data-preview={isPreview || undefined} aria-live="polite">
                 <span>โซน<strong>{seat.zone}</strong></span>
                 <span>แถว<strong>{seat.row}</strong></span>
                 <span>ที่นั่ง<strong>{String(getSeatNumber(seat)).padStart(2, '0')}</strong></span>
@@ -174,7 +188,7 @@ export function SeatView({ eye, seat, zoneSeats, occupiedSeatIds, disabled, onSe
         )}
       </dialog>
       <p className="pov-hint">
-        ลากเพื่อมองรอบตัว · ภาพจำลอง 3D อาจต่างจากการจัดเวทีจริง
+        ลากเพื่อมองรอบตัว หรือกดปุ่มขวาบนเพื่อดูแบบเต็มจอ
       </p>
     </div>
   );

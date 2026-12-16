@@ -23,7 +23,7 @@ import {
   hasEventStarted,
 } from '../../utils/dateUtils';
 import { generateTicketId } from '../../utils/idUtils';
-import { cloneSeatsFromTemplate } from '../../utils/seatTemplates';
+import { applyDevImpactArenaMock, isDevImpactArenaEvent } from '../../utils/seatTemplates';
 import { validateRegistrationForm } from '../../utils/validation';
 
 const COLLAPSED_DESC_MAX_HEIGHT = 240;
@@ -41,13 +41,12 @@ export function EventDetailsPage() {
   const previewParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const isEmbedPreview = previewParams.get('embed') === '1';
   const focusSeatmap = previewParams.get('focus') === 'seatmap';
-  // Preview a replacement locally without changing the published event or issuing tickets.
-  const isImpactPreview = import.meta.env.DEV && previewParams.get('preview') === 'impact-arena'
-    && savedEvent?.seatTemplateId === 'impact-arena' && savedEvent.registrationMode === 'seated';
-  const isMockSeatedPreview = isImpactPreview || (isEmbedPreview && focusSeatmap);
-  const event = useMemo(() => isImpactPreview
-    ? { ...savedEvent, seats: cloneSeatsFromTemplate('impact-arena') }
-    : savedEvent, [savedEvent, isImpactPreview]);
+  const isHeroSeatmapEmbed = isEmbedPreview && focusSeatmap;
+  // On localhost dev, upgrade IMPACT ARENA events to the 12,000-seat mock layout
+  // while fetching real event metadata from Supabase and simulating registration locally.
+  const event = useMemo(() => applyDevImpactArenaMock(savedEvent), [savedEvent]);
+  const isDevImpactMock = useMemo(() => isDevImpactArenaEvent(event), [event]);
+  const isSimulatedRegistration = isHeroSeatmapEmbed || isDevImpactMock;
   const currentEvent = event?.id === id ? event : null;
   const eventTitle = currentEvent?.title;
   const eventDescription = currentEvent?.description;
@@ -78,17 +77,21 @@ export function EventDetailsPage() {
     refetch: refetchAvailability,
   } = useEventStats({ eventId: id });
 
-  const effectiveUserId = isEmbedPreview || isImpactPreview ? null : userId;
-  const defaultAttendeeName = isMockSeatedPreview
+  const effectiveUserId = isEmbedPreview ? null : userId;
+  const defaultAttendeeName = isHeroSeatmapEmbed
     ? 'คุณปภาวิน สุขใจ'
-    : isEmbedPreview
-      ? ''
-      : accountName;
-  const effectiveAttendeeEmail = isMockSeatedPreview
+    : isDevImpactMock
+      ? (accountName || 'คุณปภาวิน สุขใจ')
+      : isEmbedPreview
+        ? ''
+        : accountName;
+  const effectiveAttendeeEmail = isHeroSeatmapEmbed
     ? 'demo@pulse.chiqq888.me'
-    : isEmbedPreview
-      ? ''
-      : attendeeEmail;
+    : isDevImpactMock
+      ? (attendeeEmail || 'demo@pulse.chiqq888.me')
+      : isEmbedPreview
+        ? ''
+        : attendeeEmail;
 
   const [attendeeName, setAttendeeName] = useState(defaultAttendeeName);
   const [selectedSeatId, setSelectedSeatId] = useState(null);
@@ -108,7 +111,7 @@ export function EventDetailsPage() {
   const descRef = useRef(null);
   const regCardRef = useRef(null);
   const showCreatedTicket = Boolean(
-    createdTicket && (isMockSeatedPreview || (effectiveUserId && createdTicket.user_id === effectiveUserId))
+    createdTicket && (isSimulatedRegistration || (effectiveUserId && createdTicket.user_id === effectiveUserId))
   );
   const isSeatedEvent = event?.registrationMode === 'seated';
   const collapsedMaxHeight = isEmbedPreview
@@ -211,7 +214,7 @@ export function EventDetailsPage() {
     ]);
   }, [refetchEvent, refetchAvailability]);
 
-  usePolling(pollRefresh, 5000, Boolean(event && event.status !== 'draft' && !isEmbedPreview && !isImpactPreview));
+  usePolling(pollRefresh, 5000, Boolean(event && event.status !== 'draft' && !isEmbedPreview));
 
   const stats = useMemo(
     () => getEventAvailabilityStats(event, availability.find((entry) => entry.eventId === id)),
@@ -220,8 +223,7 @@ export function EventDetailsPage() {
 
   useEffect(() => {
     if (
-      !isMockSeatedPreview ||
-      isImpactPreview ||
+      !isHeroSeatmapEmbed ||
       !isSeatedEvent ||
       eventLoading ||
       availabilityLoading ||
@@ -240,7 +242,7 @@ export function EventDetailsPage() {
     if (preferredSeat) {
       setSelectedSeatId(preferredSeat.id);
     }
-  }, [isMockSeatedPreview, isImpactPreview, isSeatedEvent, eventLoading, availabilityLoading, event, stats.occupiedSeatIds]);
+  }, [isHeroSeatmapEmbed, isSeatedEvent, eventLoading, availabilityLoading, event, stats.occupiedSeatIds]);
 
   // If the selected seat gets taken by someone else during polling, clear selection & notify user
   useEffect(() => {
@@ -269,10 +271,10 @@ export function EventDetailsPage() {
   };
 
   const notifyEmbedInteract = useCallback(() => {
-    if (isMockSeatedPreview && typeof window !== 'undefined' && window.parent !== window) {
+    if (isHeroSeatmapEmbed && typeof window !== 'undefined' && window.parent !== window) {
       window.parent.postMessage({ type: 'pulse-embed-interact' }, window.location.origin);
     }
-  }, [isMockSeatedPreview]);
+  }, [isHeroSeatmapEmbed]);
 
   const handleNameChange = (val) => {
     notifyEmbedInteract();
@@ -292,7 +294,7 @@ export function EventDetailsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isImpactPreview || !event || (!effectiveUserId && !isMockSeatedPreview) || isSubmitting) return;
+    if (!event || (!effectiveUserId && !isSimulatedRegistration) || isSubmitting) return;
     notifyEmbedInteract();
 
     setSubmitError('');
@@ -312,11 +314,11 @@ export function EventDetailsPage() {
 
     setFieldErrors({});
 
-    if (isMockSeatedPreview) {
+    if (isSimulatedRegistration) {
       setCreatedTicket({
         id: generateTicketId(),
         eventId: event.id,
-        user_id: 'demo-preview',
+        user_id: effectiveUserId || 'demo-preview',
         attendeeName: validation.cleaned.attendeeName,
         attendeeEmail: validation.cleaned.attendeeEmail,
         seatId: validation.cleaned.seatId,
@@ -506,11 +508,6 @@ export function EventDetailsPage() {
 
   return (
     <div className="page-stack">
-      {isImpactPreview && (
-        <div className="alert alert--info" role="status">
-          ทดลองผัง IMPACT ARENA · {event.title} · เลือกที่นั่งเพื่อดูภาพจำลองได้โดยไม่มีการจองจริง
-        </div>
-      )}
       {!isEmbedPreview && (
         <div className="breadcrumb-row">
           <Link to="/user" className="link-back">
@@ -537,7 +534,7 @@ export function EventDetailsPage() {
         </div>
       )}
 
-      {!isMockSeatedPreview && (
+      {!isHeroSeatmapEmbed && (
         <article className="event-detail-hero card">
         <div className="event-detail-hero__poster">
           <PosterImage src={event.posterUrl} alt={event.title} className="event-detail-hero__img" />
@@ -609,9 +606,11 @@ export function EventDetailsPage() {
               <span className="badge badge--success">✓ ลงทะเบียนสำเร็จและออกบัตรแล้ว</span>
               <h2>พร้อมเข้างานแล้ว! นี่คือบัตร QR ของคุณ</h2>
               <p className="text-muted">
-                {recoveredFlag
-                  ? 'พบรายการเดิมที่บันทึกสำเร็จแล้วในระบบ และนำบัตรเดิมมาแสดงโดยไม่สร้างบัตรซ้ำ'
-                  : 'ระบบบันทึกบัตรลงฐานข้อมูลเรียบร้อยแล้ว คุณสามารถเปิดดูบัตรนี้ซ้ำได้ทุกเมื่อแม้รีโหลดหน้า'}
+                {isSimulatedRegistration
+                  ? 'จำลองการลงทะเบียนบน localhost เรียบร้อยแล้ว (ไม่มีการสร้างบัตรจริงในฐานข้อมูล Supabase)'
+                  : recoveredFlag
+                    ? 'พบรายการเดิมที่บันทึกสำเร็จแล้วในระบบ และนำบัตรเดิมมาแสดงโดยไม่สร้างบัตรซ้ำ'
+                    : 'ระบบบันทึกบัตรลงฐานข้อมูลเรียบร้อยแล้ว คุณสามารถเปิดดูบัตรนี้ซ้ำได้ทุกเมื่อแม้รีโหลดหน้า'}
               </p>
             </div>
 
@@ -653,11 +652,14 @@ export function EventDetailsPage() {
                 </dl>
 
                 <div className="registration-success__actions">
-                  {isMockSeatedPreview ? (
+                  {isSimulatedRegistration ? (
                     <button
                       type="button"
                       className="btn btn--primary"
-                      onClick={() => setCreatedTicket(null)}
+                      onClick={() => {
+                        setCreatedTicket(null);
+                        setSelectedSeatId(null);
+                      }}
                     >
                       ลองเลือกที่นั่งใหม่
                     </button>
@@ -678,22 +680,17 @@ export function EventDetailsPage() {
               </div>
             </div>
           </section>
-          {!isMockSeatedPreview && descriptionSection}
+          {!isHeroSeatmapEmbed && descriptionSection}
         </>
       ) : (
         <div className="event-detail-body">
           <div className="event-detail-main">
-            {!isMockSeatedPreview && descriptionSection}
+            {!isHeroSeatmapEmbed && descriptionSection}
 
             {event.registrationMode === 'seated' && (
               <section id="event-seatmap" className="card">
                 <div className="section-heading">
-                  <h2 className="section-title">เลือกที่นั่งบนผังคอนเสิร์ต (1 ที่นั่งต่อการลงทะเบียน)</h2>
-                  <span className="text-muted text-sm">
-                    {availabilityLoading || availabilityError
-                      ? 'กำลังตรวจสอบสถานะที่นั่ง'
-                      : `ว่าง ${stats.remainingLabel} ที่นั่ง`}
-                  </span>
+                  <h2 className="section-title">เลือกที่นั่งบนผังคอนเสิร์ต</h2>
                 </div>
 
                 {seatNotice && (
@@ -704,14 +701,13 @@ export function EventDetailsPage() {
 
                 <SeatMap
                   seats={event.seats}
-                  preview={isMockSeatedPreview}
                   occupiedSeatIds={stats.occupiedSeatIds}
                   selectedSeatId={selectedSeatId}
                   templateId={event.seatTemplateId}
                   onSelectSeat={handleSeatSelect}
                   disabled={
-                    isMockSeatedPreview
-                      ? (isSubmitting || availabilityLoading || Boolean(availabilityError))
+                    isSimulatedRegistration
+                      ? isSubmitting
                       : (!effectiveUserId || registrationDisabled || isSubmitting || hasPendingRetry || availabilityLoading || Boolean(availabilityError))
                   }
                 />
@@ -750,7 +746,7 @@ export function EventDetailsPage() {
 
               {authLoading && !isEmbedPreview ? (
                 <FeedbackState type="loading" compact title="กำลังตรวจสอบบัญชี..." />
-              ) : effectiveUserId || isMockSeatedPreview ? (
+              ) : effectiveUserId || isSimulatedRegistration ? (
                 <RegistrationForm
                   event={event}
                   attendeeName={attendeeName}
@@ -761,8 +757,8 @@ export function EventDetailsPage() {
                   submitError={submitError}
                   hasPendingRetry={hasPendingRetry}
                   isSubmitting={isSubmitting}
-                  disabled={isImpactPreview || (!isMockSeatedPreview && registrationDisabled)}
-                  disabledReason={isImpactPreview ? 'โหมดทดลองผังที่นั่ง ปิดการลงทะเบียนและออกบัตร' : disabledReason}
+                  disabled={isHeroSeatmapEmbed ? false : registrationDisabled}
+                  disabledReason={isHeroSeatmapEmbed ? '' : disabledReason}
                   onSubmit={handleSubmit}
                 />
               ) : (
