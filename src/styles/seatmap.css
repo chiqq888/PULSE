@@ -165,12 +165,12 @@
   margin-top: 1px;
 }
 
-/* IMPACT Arena 2-Step Overview & Zone Drill-Down */
+/* IMPACT Arena Unified Sharp-Edged Zoomable Map */
 .impact-tier-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
+  gap: 10px 16px;
   font-size: 0.82rem;
   color: var(--text-secondary);
 }
@@ -178,77 +178,95 @@
 .impact-tier-legend__item {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .impact-tier-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
   display: inline-block;
   border: 1px solid rgba(0, 0, 0, 0.14);
 }
 
-.impact-tier-swatch--floor {
-  background: rgba(0, 113, 227, 0.16);
-  border-color: var(--accent);
+.impact-tier-swatch--floor, .impact-zone-group--floor, .impact-picker--floor {
+  --tier-fill: color-mix(in srgb, var(--accent) 16%, white);
+  --tier-line: color-mix(in srgb, var(--accent) 46%, white);
+  --tier-ink: #084887;
 }
 
-.impact-tier-swatch--level2 {
-  background: rgba(88, 86, 214, 0.16);
-  border-color: var(--org-accent);
+.impact-tier-swatch--level2, .impact-zone-group--level2, .impact-picker--level2 {
+  --tier-fill: color-mix(in srgb, var(--accent) 48%, white);
+  --tier-line: color-mix(in srgb, var(--accent) 76%, white);
+  --tier-ink: #002b5c;
 }
 
-.impact-tier-swatch--level3 {
-  background: rgba(0, 137, 123, 0.16);
-  border-color: var(--staff-accent);
+.impact-tier-swatch--level3, .impact-zone-group--level3, .impact-picker--level3 {
+  --tier-fill: color-mix(in srgb, var(--accent) 76%, #001b3d);
+  --tier-line: color-mix(in srgb, var(--accent) 56%, #001229);
+  --tier-ink: #ffffff;
+}
+
+.impact-tier-swatch {
+  background: var(--tier-fill);
+  border-color: var(--tier-line);
+}
+
+.impact-tier-swatch--avail {
+  background: #ffffff;
+  border-color: rgba(0, 74, 153, 0.45);
+}
+
+.impact-tier-swatch--selected {
+  background: var(--accent);
+  border-color: #004ea1;
 }
 
 .impact-tier-swatch--full {
-  background: #e5e5ea;
-  border-color: transparent;
+  background: #dfe3eb;
+  border-color: rgba(0, 0, 0, 0.12);
 }
 
-.impact-arena-overview,
-.impact-zone-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.impact-map-stage {
+  container-type: inline-size;
 }
 
-.impact-hover-bar {
-  padding: 9px 14px;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  font-size: 0.84rem;
-  min-height: 38px;
-  display: flex;
-  align-items: center;
-}
-
-.impact-hover-bar__avail {
-  color: var(--success);
-  font-weight: 600;
-}
-
-.impact-hover-bar__full {
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.impact-overview-canvas {
+.impact-map-viewport {
   position: relative;
   width: 100%;
-  max-width: 880px;
-  min-width: 620px;
-  margin-inline: auto;
+  max-height: 560px;
+  background: #f3f5f9;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  user-select: none;
 }
 
-.impact-overview-svg {
+.impact-map-viewport--zoomed {
+  cursor: grab;
+}
+
+.impact-map-viewport--dragging {
+  cursor: grabbing;
+}
+
+.impact-map-svg {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.impact-stage-shape {
+  fill: #181b27;
+}
+
+.impact-stage-label {
+  font-family: var(--font-sans);
+  font-size: 135px;
+  font-weight: 700;
+  letter-spacing: 32px;
+  fill: #ffffff;
+  pointer-events: none;
 }
 
 .impact-zone-group {
@@ -256,163 +274,242 @@
   outline: none;
 }
 
+.impact-zone-group--expanded {
+  cursor: default;
+}
+
 .impact-zone-shape {
-  stroke-width: 1.5;
-  transition: fill 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease;
+  fill: var(--tier-fill);
+  stroke: #f3f5f9;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  transition: fill 0.16s ease, stroke 0.16s ease, opacity 0.18s ease;
 }
 
 .impact-zone-code {
   font-family: var(--font-sans);
   font-weight: 700;
+  fill: var(--tier-ink);
   pointer-events: none;
-  transition: fill 0.16s ease;
+  transition: fill 0.16s ease, opacity 0.18s ease;
 }
 
-.impact-zone-count {
-  font-family: var(--font-sans);
-  font-weight: 500;
-  pointer-events: none;
-  opacity: 0.85;
-  transition: fill 0.16s ease;
+.impact-zone-group--hovered {
+  --tier-fill: var(--accent);
+  --tier-ink: #ffffff;
 }
 
-/* Tier colors: Floor (Apple Blue), Level 2 (Indigo), Level 3 (Teal) */
-.impact-zone-group--floor .impact-zone-shape {
-  fill: rgba(0, 113, 227, 0.12);
-  stroke: rgba(0, 113, 227, 0.45);
+.impact-zone-group--selected {
+  --tier-fill: #032b59;
+  --tier-ink: #ffffff;
 }
 
-.impact-zone-group--floor .impact-zone-code,
-.impact-zone-group--floor .impact-zone-count {
-  fill: #0055b3;
+.impact-zone-group--full {
+  --tier-fill: #dfe3eb;
+  --tier-ink: #6b7280;
 }
 
-.impact-zone-group--floor:hover .impact-zone-shape,
-.impact-zone-group--floor.impact-zone-group--hovered .impact-zone-shape {
+.impact-zone-group--dimmed {
+  opacity: 0.45;
+}
+
+.impact-zone-group--dimmed:hover {
+  opacity: 0.92;
+}
+
+.impact-zone-group--expanded .impact-zone-shape {
+  fill: color-mix(in srgb, var(--tier-fill) 22%, white);
+  stroke: var(--tier-line);
+  stroke-width: 2px;
+}
+
+.impact-zone-group:focus-visible .impact-zone-shape,
+.impact-zone-group--selected .impact-zone-shape {
+  stroke: #181b27;
+  stroke-width: 2.5px;
+}
+
+.impact-overview-pin {
   fill: var(--accent);
+  stroke: #ffffff;
+  stroke-width: 18;
+  pointer-events: none;
+}
+
+.impact-front-edge {
   stroke: var(--accent);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
-.impact-zone-group--level2 .impact-zone-shape {
-  fill: rgba(88, 86, 214, 0.12);
-  stroke: rgba(88, 86, 214, 0.44);
+.impact-spatial-aisle {
+  fill: rgba(0, 0, 0, 0.045);
+  stroke: rgba(0, 0, 0, 0.1);
+  stroke-width: 1.5;
+  stroke-dasharray: 8 7;
+  pointer-events: none;
 }
 
-.impact-zone-group--level2 .impact-zone-code,
-.impact-zone-group--level2 .impact-zone-count {
-  fill: #4240b8;
+.impact-row-marker {
+  cursor: zoom-in;
 }
 
-.impact-zone-group--level2:hover .impact-zone-shape,
-.impact-zone-group--level2.impact-zone-group--hovered .impact-zone-shape {
-  fill: var(--org-accent);
-  stroke: var(--org-accent);
+.impact-row-marker__hit {
+  fill: transparent;
 }
 
-.impact-zone-group--level3 .impact-zone-shape {
-  fill: rgba(0, 137, 123, 0.12);
-  stroke: rgba(0, 137, 123, 0.44);
+.impact-row-marker__text {
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  font-weight: 700;
+  fill: var(--tier-ink);
+  opacity: 0.85;
+  pointer-events: none;
 }
 
-.impact-zone-group--level3 .impact-zone-code,
-.impact-zone-group--level3 .impact-zone-count {
-  fill: #00695e;
+.impact-picker--level3 .impact-row-marker__text {
+  fill: #003b7a;
 }
 
-.impact-zone-group--level3:hover .impact-zone-shape,
-.impact-zone-group--level3.impact-zone-group--hovered .impact-zone-shape {
-  fill: var(--staff-accent);
-  stroke: var(--staff-accent);
-}
-
-.impact-zone-group:hover .impact-zone-code,
-.impact-zone-group:hover .impact-zone-count,
-.impact-zone-group--hovered .impact-zone-code,
-.impact-zone-group--hovered .impact-zone-count,
-.impact-zone-group--selected .impact-zone-code,
-.impact-zone-group--selected .impact-zone-count {
-  fill: #ffffff;
-}
-
-.impact-zone-group--selected.impact-zone-group--floor .impact-zone-shape {
+.impact-row-marker:hover .impact-row-marker__text {
   fill: var(--accent);
-  stroke: #1d1d1f;
-  stroke-width: 2.2;
+  opacity: 1;
 }
 
-.impact-zone-group--selected.impact-zone-group--level2 .impact-zone-shape {
-  fill: var(--org-accent);
-  stroke: #1d1d1f;
-  stroke-width: 2.2;
+.impact-chair {
+  cursor: pointer;
+  outline: none;
 }
 
-.impact-zone-group--selected.impact-zone-group--level3 .impact-zone-shape {
-  fill: var(--staff-accent);
-  stroke: #1d1d1f;
-  stroke-width: 2.2;
+.impact-chair--disabled {
+  cursor: default;
 }
 
-.impact-zone-group--full .impact-zone-shape {
-  fill: #e5e5ea;
-  stroke: rgba(0, 0, 0, 0.12);
+.impact-chair--taken {
+  cursor: not-allowed;
 }
 
-.impact-zone-group--full .impact-zone-code,
-.impact-zone-group--full .impact-zone-count {
-  fill: #8e8e93;
+.impact-chair__body {
+  fill: #ffffff;
+  stroke: color-mix(in srgb, var(--tier-line) 82%, #1d1d1f);
+  stroke-width: 1.8;
+  transition: fill 0.12s ease, stroke 0.12s ease;
 }
 
-.impact-zone-group:focus-visible .impact-zone-shape {
+.impact-chair__num {
+  font-family: var(--font-sans);
+  font-size: 8.8px;
+  font-weight: 700;
+  fill: #181b27;
+  pointer-events: none;
+}
+
+.impact-chair--available:not(.impact-chair--disabled):hover .impact-chair__body,
+.impact-chair--available:not(.impact-chair--disabled):focus-visible .impact-chair__body {
+  fill: #e6f2ff;
   stroke: var(--accent);
   stroke-width: 3;
 }
 
-.impact-zone-detail-bar {
+.impact-chair--available:not(.impact-chair--disabled):hover .impact-chair__num,
+.impact-chair--available:not(.impact-chair--disabled):focus-visible .impact-chair__num {
+  fill: var(--accent);
+}
+
+.impact-chair__preview-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+.impact-chair__halo {
+  fill: rgba(0, 113, 227, 0.22);
+  stroke: var(--accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.impact-chair--selected .impact-chair__body {
+  fill: var(--accent);
+  stroke: #004ea1;
+  stroke-width: 2.4;
+}
+
+.impact-chair--selected .impact-chair__num {
+  fill: #ffffff;
+}
+
+.impact-chair--taken .impact-chair__body {
+  fill: #dfe3eb;
+  stroke: rgba(0, 0, 0, 0.1);
+}
+
+.impact-chair--taken .impact-chair__num {
+  fill: #8e95a2;
+}
+
+.impact-spatial-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
 }
 
-.impact-zone-detail-bar__info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
+.impact-map-zone-tag {
+  padding: 0 8px 0 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  border-right: 1px solid var(--border-color);
+  margin-right: 2px;
 }
 
-.impact-quick-zones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.impact-quick-pill {
-  padding: 5px 11px;
-  border-radius: var(--radius-pill);
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  background: #ffffff;
-  color: var(--text-secondary);
-  font-size: 0.76rem;
+.impact-spatial-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.impact-quick-pill:hover {
-  border-color: var(--accent);
+.impact-spatial-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
-.impact-quick-pill--active {
-  background: var(--text-primary);
-  border-color: var(--text-primary);
-  color: #ffffff;
+.impact-spatial-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
-.impact-quick-pill--full {
-  opacity: 0.55;
+.impact-spatial-btn--reset {
+  padding-inline: 10px;
+  background: var(--bg-subtle);
+}
+
+@container (max-width: 550px) {
+  .impact-map-viewport {
+    aspect-ratio: 1.05 !important;
+  }
 }
 
 .seat-map-disclaimer {
@@ -443,30 +540,6 @@
     gap: 8px 12px;
     font-size: 0.78rem;
   }
-
-  .impact-quick-zones {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-    scrollbar-width: none;
-  }
-
-  .impact-quick-zones::-webkit-scrollbar {
-    display: none;
-  }
-
-  .impact-quick-pill {
-    flex-shrink: 0;
-  }
-
-  .impact-zone-detail-bar {
-    align-items: stretch;
-  }
-
-  .impact-zone-detail-bar .btn {
-    align-self: flex-start;
-  }
 }
 
 @media (max-width: 520px) {
@@ -474,12 +547,5 @@
     width: 100%;
     border-radius: 14px;
     font-size: 0.82rem;
-  }
-
-  .impact-hover-bar {
-    flex-wrap: wrap;
-    gap: 4px;
-    font-size: 0.8rem;
-    padding: 8px 12px;
   }
 }

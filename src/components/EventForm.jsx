@@ -5,6 +5,7 @@ import { StatusBadge } from './StatusBadge';
 import {
   SEAT_TEMPLATES,
   cloneSeatsFromTemplate,
+  getDraftSeats,
 } from '../utils/seatTemplates';
 import {
   bangkokInputValueToIso,
@@ -47,7 +48,7 @@ function buildInitialState(initialEvent) {
         ? String(initialEvent.capacity)
         : '',
     seatTemplateId: initialEvent.seatTemplateId || 'curved-hall',
-    seats: Array.isArray(initialEvent.seats) ? initialEvent.seats : [],
+    seats: Array.isArray(initialEvent.seats) ? getDraftSeats(initialEvent) : [],
   };
 }
 
@@ -510,7 +511,9 @@ export function EventForm({
               >
                 {SEAT_TEMPLATES.map((tpl) => (
                   <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
+                    {isLocked && tpl.id === 'impact-arena' && form.seatTemplateId === tpl.id
+                      ? `Impact Arena (${previewSeats.length.toLocaleString('en-US')} ที่นั่ง)`
+                      : tpl.name}
                   </option>
                 ))}
               </select>
@@ -519,7 +522,7 @@ export function EventForm({
 
             <div className="seated-preview">
               <p className="field-label">
-                ผังที่นั่ง ({previewSeats.length} ที่นั่ง)
+                ผังที่นั่ง ({previewSeats.length.toLocaleString('en-US')} ที่นั่ง)
               </p>
               <SeatMap seats={previewSeats} templateId={form.seatTemplateId} readOnly />
             </div>

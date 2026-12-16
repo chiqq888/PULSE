@@ -11,6 +11,7 @@ export function useEvent(eventId, scope = 'public') {
   const [error, setError] = useState(null);
   const requestSeqRef = useRef(0);
   const abortRef = useRef(null);
+  const previousRef = useRef(null);
 
   const fetchEvent = useCallback(
     async ({ silent = false } = {}) => {
@@ -33,8 +34,12 @@ export function useEvent(eventId, scope = 'public') {
       }
 
       try {
-        const data = await getEventById(eventId, { signal: controller.signal, scope, userId });
+        const data = await getEventById(eventId, {
+          signal: controller.signal, scope, userId,
+          previous: silent ? previousRef.current : null,
+        });
         if (seq !== requestSeqRef.current) return;
+        previousRef.current = data;
         setEvent(data);
         setError(null);
       } catch (err) {
@@ -53,6 +58,7 @@ export function useEvent(eventId, scope = 'public') {
   );
 
   useEffect(() => {
+    previousRef.current = null;
     setEvent(null);
     setError(null);
     fetchEvent();

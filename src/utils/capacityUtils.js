@@ -64,12 +64,12 @@ export function getEventAvailabilityStats(event, summary = {}) {
   if (mode === 'limited') {
     totalCapacity = typeof event?.capacity === 'number' ? event.capacity : 0;
     remaining = totalCapacity - activeCount;
-    remainingLabel = `${remaining} / ${totalCapacity}`;
+    remainingLabel = `${remaining.toLocaleString('en-US')} / ${totalCapacity.toLocaleString('en-US')}`;
   } else if (mode === 'seated') {
     const seats = Array.isArray(event?.seats) ? event.seats : [];
     totalCapacity = seats.length;
     remaining = totalCapacity - occupiedSeatIds.size;
-    remainingLabel = `${remaining} / ${totalCapacity}`;
+    remainingLabel = `${remaining.toLocaleString('en-US')} / ${totalCapacity.toLocaleString('en-US')}`;
   }
 
   const checkInRate =

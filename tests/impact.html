@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- pulse:seo:start -->
+    <!-- pulse:seo:end -->
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/styles/global.css" />
+    <link rel="stylesheet" href="/src/styles/layout.css" />
+    <link rel="stylesheet" href="/src/styles/components.css" />
+    <link rel="stylesheet" href="/src/styles/seatmap.css" />
+    <link rel="stylesheet" href="/src/styles/pages.css" />
+  </head>
+  <body>
+    <main class="container" style="max-width:850px;padding-block:24px">
+      <div class="section-heading">
+        <img src="/images/pulse-logo.svg" height="28" alt="PULSE" />
+        <span class="text-muted text-sm">ทดลองเลือกที่นั่ง</span>
+      </div>
+      <section class="card event-detail-main">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px">
+          <h1 class="section-title">IMPACT ARENA · เมืองทองธานี</h1>
+          <span class="text-muted text-sm">42 โซน · 12,000 ที่นั่ง</span>
+        </div>
+        <div id="root"></div>
+      </section>
+    </main>
+    <script type="module" src="./impact.jsx"></script>
+  </body>
+</html>
