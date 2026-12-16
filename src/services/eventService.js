@@ -1,7 +1,7 @@
 import { ApiError, queryDatabaseRecord, queryDatabaseRows } from './apiClient';
 import { getSupabase } from './supabaseClient';
 import { generateEventId } from '../utils/idUtils';
-import { cloneSeatsFromTemplate } from '../utils/seatTemplates';
+import { cloneSeatsFromTemplate, getDraftSeats } from '../utils/seatTemplates';
 import { validateEventDraft, validateEventForPublish } from '../utils/validation';
 
 function normalizeRegistrationFields(formData) {
@@ -25,32 +25,59 @@ function normalizeRegistrationFields(formData) {
   };
 }
 
-export async function getEvents({ signal, scope = 'public', userId, includeOwned = false } = {}) {
+// validate_event_write advances updatedAt on every event write. During polling
+// check the current user's visible revisions before transferring a large map.
+const EVENT_REVISION = 'id,updatedAt';
+
+function hasLargeMap(event) {
+  return event?.seats?.length >= 12000 && Boolean(event.updatedAt);
+}
+
+function sameRevision(snapshot, revision) {
+  return snapshot?.id === revision.id && revision.updatedAt && snapshot.updatedAt === revision.updatedAt;
+}
+
+export async function getEvents({ signal, scope = 'public', userId, includeOwned = false, previous } = {}) {
   const client = getSupabase();
-  const buildQuery = () => {
+  const read = (fields) => queryDatabaseRows(() => {
     const events = client.from('events');
-    if (scope === 'organizer') return events.select('*').eq('owner_id', userId).order('id');
+    if (scope === 'organizer') return events.select(fields).eq('owner_id', userId).order('id');
     if (scope === 'staff') {
+      const assignment = includeOwned ? 'staff_event_assignments' : 'staff_event_assignments!inner';
       const query = events
-        .select(includeOwned ? '*, staff_event_assignments(staff_id)' : '*, staff_event_assignments!inner(staff_id)')
+        .select(`${fields}, ${assignment}(staff_id)`)
         .eq('staff_event_assignments.staff_id', userId)
         .in('status', ['published', 'closed'])
         .order('id');
       return includeOwned ? query.or(`owner_id.eq.${userId},staff_event_assignments.not.is.null`) : query;
     }
-    return events.select('*').in('status', ['published', 'closed']).order('id');
-  };
-  return queryDatabaseRows(buildQuery, { signal });
+    return events.select(fields).in('status', ['published', 'closed']).order('id');
+  }, { signal });
+
+  if (previous?.some(hasLargeMap)) {
+    const revisions = await read(EVENT_REVISION);
+    const byId = new Map(previous.map((event) => [event.id, event]));
+    if (revisions.every((row) => sameRevision(byId.get(row.id), row))) {
+      // Use the fresh list and staff assignments even if the events did not change.
+      return revisions.map((row) => ({ ...byId.get(row.id), ...row }));
+    }
+  }
+  return read('*');
 }
 
-export async function getEventById(eventId, { signal, scope = 'public', userId } = {}) {
-  let query = getSupabase().from('events').select('*').eq('id', eventId);
-  if (scope === 'organizer') {
-    query = query.eq('owner_id', userId);
-  } else {
-    query = query.in('status', ['published', 'closed']);
+export async function getEventById(eventId, { signal, scope = 'public', userId, previous } = {}) {
+  const read = (fields) => {
+    const query = getSupabase().from('events').select(fields).eq('id', eventId);
+    const scoped = scope === 'organizer'
+      ? query.eq('owner_id', userId)
+      : query.in('status', ['published', 'closed']);
+    return queryDatabaseRecord(scoped, { signal });
+  };
+  if (hasLargeMap(previous) && previous.id === eventId) {
+    const revision = await read(EVENT_REVISION);
+    if (sameRevision(previous, revision)) return previous;
   }
-  return queryDatabaseRecord(query, { signal });
+  return read('*');
 }
 
 function getEventFields(formData) {
@@ -162,8 +189,12 @@ export async function publishEvent(eventId, userId) {
     });
   }
 
-  validatePublishOrThrow(existing);
-  return updateEventRecord(existing, { status: 'published' });
+  const seats = getDraftSeats(existing);
+  validatePublishOrThrow({ ...existing, seats });
+  return updateEventRecord(existing, {
+    status: 'published',
+    ...(seats !== existing.seats && { seats }),
+  });
 }
 
 export async function closeEvent(eventId, userId) {

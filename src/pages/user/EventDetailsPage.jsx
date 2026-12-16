@@ -23,6 +23,7 @@ import {
   hasEventStarted,
 } from '../../utils/dateUtils';
 import { generateTicketId } from '../../utils/idUtils';
+import { cloneSeatsFromTemplate } from '../../utils/seatTemplates';
 import { validateRegistrationForm } from '../../utils/validation';
 
 const COLLAPSED_DESC_MAX_HEIGHT = 240;
@@ -36,7 +37,17 @@ export function EventDetailsPage() {
   const accountName = user?.user_metadata?.full_name || '';
   const attendeeEmail = user?.email || '';
 
-  const { event, loading: eventLoading, error: eventError, refetch: refetchEvent } = useEvent(id);
+  const { event: savedEvent, loading: eventLoading, error: eventError, refetch: refetchEvent } = useEvent(id);
+  const previewParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const isEmbedPreview = previewParams.get('embed') === '1';
+  const focusSeatmap = previewParams.get('focus') === 'seatmap';
+  // Preview a replacement locally without changing the published event or issuing tickets.
+  const isImpactPreview = import.meta.env.DEV && previewParams.get('preview') === 'impact-arena'
+    && savedEvent?.seatTemplateId === 'impact-arena' && savedEvent.registrationMode === 'seated';
+  const isMockSeatedPreview = isImpactPreview || (isEmbedPreview && focusSeatmap);
+  const event = useMemo(() => isImpactPreview
+    ? { ...savedEvent, seats: cloneSeatsFromTemplate('impact-arena') }
+    : savedEvent, [savedEvent, isImpactPreview]);
   const currentEvent = event?.id === id ? event : null;
   const eventTitle = currentEvent?.title;
   const eventDescription = currentEvent?.description;
@@ -67,11 +78,7 @@ export function EventDetailsPage() {
     refetch: refetchAvailability,
   } = useEventStats({ eventId: id });
 
-  const previewParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const isEmbedPreview = previewParams.get('embed') === '1';
-  const focusSeatmap = previewParams.get('focus') === 'seatmap';
-  const isMockSeatedPreview = isEmbedPreview && focusSeatmap;
-  const effectiveUserId = isEmbedPreview ? null : userId;
+  const effectiveUserId = isEmbedPreview || isImpactPreview ? null : userId;
   const defaultAttendeeName = isMockSeatedPreview
     ? 'คุณปภาวิน สุขใจ'
     : isEmbedPreview
@@ -204,7 +211,7 @@ export function EventDetailsPage() {
     ]);
   }, [refetchEvent, refetchAvailability]);
 
-  usePolling(pollRefresh, 5000, Boolean(event && event.status !== 'draft' && !isEmbedPreview));
+  usePolling(pollRefresh, 5000, Boolean(event && event.status !== 'draft' && !isEmbedPreview && !isImpactPreview));
 
   const stats = useMemo(
     () => getEventAvailabilityStats(event, availability.find((entry) => entry.eventId === id)),
@@ -214,6 +221,7 @@ export function EventDetailsPage() {
   useEffect(() => {
     if (
       !isMockSeatedPreview ||
+      isImpactPreview ||
       !isSeatedEvent ||
       eventLoading ||
       availabilityLoading ||
@@ -232,7 +240,7 @@ export function EventDetailsPage() {
     if (preferredSeat) {
       setSelectedSeatId(preferredSeat.id);
     }
-  }, [isMockSeatedPreview, isSeatedEvent, eventLoading, availabilityLoading, event, stats.occupiedSeatIds]);
+  }, [isMockSeatedPreview, isImpactPreview, isSeatedEvent, eventLoading, availabilityLoading, event, stats.occupiedSeatIds]);
 
   // If the selected seat gets taken by someone else during polling, clear selection & notify user
   useEffect(() => {
@@ -284,7 +292,7 @@ export function EventDetailsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!event || (!effectiveUserId && !isMockSeatedPreview) || isSubmitting) return;
+    if (isImpactPreview || !event || (!effectiveUserId && !isMockSeatedPreview) || isSubmitting) return;
     notifyEmbedInteract();
 
     setSubmitError('');
@@ -498,6 +506,11 @@ export function EventDetailsPage() {
 
   return (
     <div className="page-stack">
+      {isImpactPreview && (
+        <div className="alert alert--info" role="status">
+          ทดลองผัง IMPACT ARENA · {event.title} · เลือกที่นั่งเพื่อดูภาพจำลองได้โดยไม่มีการจองจริง
+        </div>
+      )}
       {!isEmbedPreview && (
         <div className="breadcrumb-row">
           <Link to="/user" className="link-back">
@@ -571,7 +584,7 @@ export function EventDetailsPage() {
                     ? '—'
                     : event.registrationMode === 'unlimited'
                       ? 'ไม่จำกัด'
-                      : `${stats.remaining} / ${stats.totalCapacity} ที่`}
+                      : `${stats.remainingLabel} ที่`}
                 </strong>{' '}
                 {!availabilityLoading && !availabilityError && (
                   <span className="text-muted">(ลงทะเบียนแล้ว {stats.activeCount} คน)</span>
@@ -679,7 +692,7 @@ export function EventDetailsPage() {
                   <span className="text-muted text-sm">
                     {availabilityLoading || availabilityError
                       ? 'กำลังตรวจสอบสถานะที่นั่ง'
-                      : `ว่าง ${stats.remaining} / ${stats.totalCapacity} ที่นั่ง`}
+                      : `ว่าง ${stats.remainingLabel} ที่นั่ง`}
                   </span>
                 </div>
 
@@ -691,6 +704,7 @@ export function EventDetailsPage() {
 
                 <SeatMap
                   seats={event.seats}
+                  preview={isMockSeatedPreview}
                   occupiedSeatIds={stats.occupiedSeatIds}
                   selectedSeatId={selectedSeatId}
                   templateId={event.seatTemplateId}
@@ -715,7 +729,7 @@ export function EventDetailsPage() {
                         ? 'เปิดรับไม่จำกัดจำนวน'
                         : full
                           ? 'สิทธิ์ลงทะเบียนเต็มแล้ว'
-                          : `ว่าง ${stats.remaining} / ${stats.totalCapacity} ที่`}
+                          : `ว่าง ${stats.remainingLabel} ที่`}
                     </span>
                     <span className="text-muted text-xs">
                       ลงทะเบียนแล้ว {stats.activeCount} คน
@@ -747,8 +761,8 @@ export function EventDetailsPage() {
                   submitError={submitError}
                   hasPendingRetry={hasPendingRetry}
                   isSubmitting={isSubmitting}
-                  disabled={isMockSeatedPreview ? false : registrationDisabled}
-                  disabledReason={isMockSeatedPreview ? '' : disabledReason}
+                  disabled={isImpactPreview || (!isMockSeatedPreview && registrationDisabled)}
+                  disabledReason={isImpactPreview ? 'โหมดทดลองผังที่นั่ง ปิดการลงทะเบียนและออกบัตร' : disabledReason}
                   onSubmit={handleSubmit}
                 />
               ) : (

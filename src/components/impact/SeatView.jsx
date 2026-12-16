@@ -17,12 +17,12 @@ function MiniMap({ zone }) {
     <svg viewBox="0 0 900 720" className="pov-map" aria-hidden="true">
       <path d="M255 15h390v65H467v175h28v50h-90v-50h28V80H255Z" fill="white" />
       {IMPACT_ARENA_ZONES.map((meta) => (
-        <g key={meta.zone} fill={zone === meta.zone ? '#46b6ff' : '#788195'} stroke="#181b27" strokeWidth="8">
+        <g key={meta.zone} className={`impact-zone-group--${meta.tier}`} fill="var(--tier-fill)" stroke="#181b27" strokeWidth="8">
           {meta.shape === 'poly'
             ? <polygon points={meta.points} />
             : <rect x={meta.x} y={meta.y} width={meta.width} height={meta.height} rx="8" />}
           {zone === meta.zone && (
-            <circle cx={meta.labelX} cy={meta.labelY} r="48" stroke="white" strokeWidth="18" fill="#0071e3" />
+            <circle cx={meta.labelX} cy={meta.labelY} r="48" stroke="white" strokeWidth="18" fill="#063568" />
           )}
         </g>
       ))}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { IMPACT_ARENA_ZONES } from '../../utils/seatTemplates.js';
-import { chairPosition, rowLayout, sectionFrame, TIERS } from './layout.js';
+import { chairPosition, rowLayout, sectionFrame, TIERS } from '../../utils/impactRows.js';
 
 // Batch the repeated architecture and chairs by geometry, not by zone.
 function instances(scene, geometry, material) {
@@ -169,7 +169,7 @@ function addConcourse(zone, box, light) {
     }
   }
 
-  const wall = sectionFrame(zone, 27.1);
+  const wall = sectionFrame(zone, 27.6);
   box(wall, 0, 12, 0, wall.width + 0.7, 24, 1.4, 0x202130);
   box(wall, 0, 16.95, -0.74, 2.4, 2.48, 0.24, 0x0b0b17);
   box(wall, 0, 16.95, -0.92, 0.06, 2.48, 0.08, 0x61616f);

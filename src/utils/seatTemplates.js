@@ -1,3 +1,5 @@
+import { rowLayout, TIERS } from './impactRows.js';
+
 export const SEAT_MAP_VIEWBOX = {
   width: 760,
   height: 560,
@@ -124,48 +126,26 @@ function buildCurvedRows(rowConfigs, centerX = SEAT_MAP_VIEWBOX.width / 2) {
 
 function buildImpactArenaSeats() {
   const seats = [];
-  const zoneCenterX = IMPACT_ARENA_ZONE_VIEWBOX.width / 2;
-  const seatPitch = 74;
-  const aisleHalf = 24;
-
   for (const meta of IMPACT_ARENA_ZONES) {
-    const rowConfigs =
-      meta.tier === 'floor'
-        ? [
-            { row: 'A', y: 146 },
-            { row: 'B', y: 206 },
-            { row: 'C', y: 266 },
-          ]
-        : [
-            { row: 'A', y: 164 },
-            { row: 'B', y: 228 },
-          ];
-
-    for (const { row, y } of rowConfigs) {
-      for (let index = 0; index < 6; index += 1) {
-        const number = index + 1;
-        const offsetX =
-          index < 3
-            ? -(aisleHalf + (2 - index + 0.5) * seatPitch)
-            : aisleHalf + (index - 3 + 0.5) * seatPitch;
-        const x = Math.round(zoneCenterX + offsetX);
+    const { zone, tier } = meta;
+    for (let r = 0; r < TIERS[tier].rows; r++) {
+      const row = String.fromCharCode(65 + r);
+      const { count } = rowLayout(meta, r);
+      for (let number = 1; number <= count; number++) {
         const padded = String(number).padStart(2, '0');
-
         seats.push({
-          id: `${meta.zone}-${row}-${padded}`,
-          label: `${meta.zone}-${row}${padded}`,
-          zone: meta.zone,
-          row,
-          number,
-          x,
-          y,
+          id: `${zone}-${row}-${padded}`,
+          label: `${zone}-${row}${padded}`,
+          zone, row, number, x: number, y: r + 1,
         });
       }
     }
   }
-
   return seats;
 }
+
+// Don't materialize a 12,000-seat map just to display a list of templates.
+let impactSeats;
 
 export const SEAT_TEMPLATES = [
   {
@@ -210,11 +190,13 @@ export const SEAT_TEMPLATES = [
   },
   {
     id: 'impact-arena',
-    name: 'Impact Arena (42 โซน • 528 ที่นั่ง)',
+    name: 'Impact Arena (42 โซน • 12,000 ที่นั่ง)',
     description:
       'ผังคอนเสิร์ตอิมแพ็ค อารีน่า เมืองทองธานี เต็มรูปแบบ พร้อมเวทีหลัก แคตวอล์ก B-Stage, FOH, ฟลอร์ A1–A4, ชั้น 2 (SB–ST) และชั้น 3 (B–T)',
     zones: IMPACT_ARENA_ZONES.map((z) => z.zone),
-    seats: buildImpactArenaSeats(),
+    get seats() {
+      return impactSeats ??= buildImpactArenaSeats();
+    },
   },
 ];
 
@@ -226,6 +208,25 @@ export function cloneSeatsFromTemplate(templateId) {
   const template = getSeatTemplateById(templateId);
   if (!template) return [];
   return template.seats.map((seat) => ({ ...seat }));
+}
+
+export function getDraftSeats(event) {
+  const { seats, status, seatTemplateId } = event;
+  if (status !== 'draft' || seatTemplateId !== 'impact-arena' || seats?.length !== 528) return seats;
+
+  // Upgrade only an untouched copy of the old demo. Custom maps, published
+  // snapshots and the IDs on issued tickets remain under the server's control.
+  const ids = new Set(seats.map((s) => s.id));
+  const original = ids.size === seats.length && seats.every((seat) => {
+    const meta = getImpactZoneMeta(seat.zone);
+    const rows = meta?.tier === 'floor' ? { A: 146, B: 206, C: 266 } : { A: 164, B: 228 };
+    const number = String(seat.number).padStart(2, '0');
+    return meta && rows[seat.row] === seat.y && Number.isInteger(seat.number) && /^0[1-6]$/.test(number)
+      && seat.x === [171, 245, 319, 441, 515, 589][seat.number - 1]
+      && seat.id === `${seat.zone}-${seat.row}-${number}`
+      && seat.label === `${seat.zone}-${seat.row}${number}`;
+  });
+  return original ? cloneSeatsFromTemplate(seatTemplateId) : seats;
 }
 
 export function getZoneLabel(zone) {

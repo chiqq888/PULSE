@@ -196,19 +196,27 @@
   border: 1px solid rgba(0, 0, 0, 0.14);
 }
 
-.impact-tier-swatch--floor {
-  background: rgba(0, 113, 227, 0.16);
-  border-color: var(--accent);
+.impact-tier-swatch--floor, .impact-zone-group--floor, .impact-picker--floor {
+  --tier-fill: color-mix(in srgb, var(--accent) 13%, white);
+  --tier-line: color-mix(in srgb, var(--accent) 46%, white);
+  --tier-ink: #084887;
 }
 
-.impact-tier-swatch--level2 {
-  background: rgba(88, 86, 214, 0.16);
-  border-color: var(--org-accent);
+.impact-tier-swatch--level2, .impact-zone-group--level2, .impact-picker--level2 {
+  --tier-fill: color-mix(in srgb, var(--accent) 43%, white);
+  --tier-line: color-mix(in srgb, var(--accent) 72%, white);
+  --tier-ink: #002f63;
 }
 
-.impact-tier-swatch--level3 {
-  background: rgba(0, 137, 123, 0.16);
-  border-color: var(--staff-accent);
+.impact-tier-swatch--level3, .impact-zone-group--level3, .impact-picker--level3 {
+  --tier-fill: var(--accent);
+  --tier-line: var(--accent-active);
+  --tier-ink: white;
+}
+
+.impact-tier-swatch {
+  background: var(--tier-fill);
+  border-color: var(--tier-line);
 }
 
 .impact-tier-swatch--full {
@@ -223,8 +231,6 @@
   gap: 12px;
   container-type: inline-size;
 }
-
-.impact-mobile-direction { display: none; }
 
 .impact-hover-bar {
   padding: 9px 14px;
@@ -282,98 +288,39 @@
   font-family: var(--font-sans);
   font-weight: 500;
   pointer-events: none;
-  opacity: 0.85;
   transition: fill 0.16s ease;
 }
 
-/* Tier colors: Floor (Apple Blue), Level 2 (Indigo), Level 3 (Teal) */
-.impact-zone-group--floor .impact-zone-shape {
-  fill: rgba(0, 113, 227, 0.12);
-  stroke: rgba(0, 113, 227, 0.45);
+.impact-zone-shape {
+  fill: var(--tier-fill);
+  stroke: var(--tier-line);
 }
 
-.impact-zone-group--floor .impact-zone-code,
-.impact-zone-group--floor .impact-zone-count {
-  fill: #0055b3;
+.impact-zone-code, .impact-zone-count {
+  fill: var(--tier-ink);
 }
 
-.impact-zone-group--floor:hover .impact-zone-shape,
-.impact-zone-group--floor.impact-zone-group--hovered .impact-zone-shape {
-  fill: var(--accent);
-  stroke: var(--accent);
+.impact-zone-group--hovered {
+  --tier-fill: var(--accent-active);
+  --tier-ink: white;
+  --tier-line: #004b9b;
 }
 
-.impact-zone-group--level2 .impact-zone-shape {
-  fill: rgba(88, 86, 214, 0.12);
-  stroke: rgba(88, 86, 214, 0.44);
+.impact-zone-group--selected {
+  --tier-fill: #063568;
+  --tier-line: #031f42;
+  --tier-ink: white;
 }
 
-.impact-zone-group--level2 .impact-zone-code,
-.impact-zone-group--level2 .impact-zone-count {
-  fill: #4240b8;
+.impact-zone-group--full {
+  --tier-fill: #e5e5ea;
+  --tier-line: var(--border-color);
+  --tier-ink: #626269;
 }
 
-.impact-zone-group--level2:hover .impact-zone-shape,
-.impact-zone-group--level2.impact-zone-group--hovered .impact-zone-shape {
-  fill: var(--org-accent);
-  stroke: var(--org-accent);
-}
-
-.impact-zone-group--level3 .impact-zone-shape {
-  fill: rgba(0, 137, 123, 0.12);
-  stroke: rgba(0, 137, 123, 0.44);
-}
-
-.impact-zone-group--level3 .impact-zone-code,
-.impact-zone-group--level3 .impact-zone-count {
-  fill: #00695e;
-}
-
-.impact-zone-group--level3:hover .impact-zone-shape,
-.impact-zone-group--level3.impact-zone-group--hovered .impact-zone-shape {
-  fill: var(--staff-accent);
-  stroke: var(--staff-accent);
-}
-
-.impact-zone-group:hover .impact-zone-code,
-.impact-zone-group:hover .impact-zone-count,
-.impact-zone-group--hovered .impact-zone-code,
-.impact-zone-group--hovered .impact-zone-count,
-.impact-zone-group--selected .impact-zone-code,
-.impact-zone-group--selected .impact-zone-count {
-  fill: #ffffff;
-}
-
-.impact-zone-group--selected.impact-zone-group--floor .impact-zone-shape {
-  fill: var(--accent);
-  stroke: #1d1d1f;
-  stroke-width: 2.2;
-}
-
-.impact-zone-group--selected.impact-zone-group--level2 .impact-zone-shape {
-  fill: var(--org-accent);
-  stroke: #1d1d1f;
-  stroke-width: 2.2;
-}
-
-.impact-zone-group--selected.impact-zone-group--level3 .impact-zone-shape {
-  fill: var(--staff-accent);
-  stroke: #1d1d1f;
-  stroke-width: 2.2;
-}
-
-.impact-zone-group--full .impact-zone-shape {
-  fill: #e5e5ea;
-  stroke: rgba(0, 0, 0, 0.12);
-}
-
-.impact-zone-group--full .impact-zone-code,
-.impact-zone-group--full .impact-zone-count {
-  fill: #8e8e93;
-}
-
-.impact-zone-group:focus-visible .impact-zone-shape {
-  stroke: var(--accent);
+.impact-zone-group:focus-visible .impact-zone-shape,
+.impact-zone-group--selected .impact-zone-shape {
+  stroke: var(--text-primary);
   stroke-width: 3;
 }
 
@@ -393,6 +340,7 @@
 }
 
 .impact-quick-zones {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -410,19 +358,115 @@
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.impact-quick-pill:hover {
+.impact-quick-pill:not(.impact-quick-pill--active):hover {
   border-color: var(--accent);
   color: var(--accent);
 }
 
 .impact-quick-pill--active {
-  background: var(--text-primary);
-  border-color: var(--text-primary);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
 .impact-quick-pill--full {
   opacity: 0.55;
+}
+
+.impact-picker {
+  padding: clamp(12px, 3cqw, 20px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+}
+
+.impact-direction {
+  width: fit-content;
+  padding: 7px 36px;
+  margin: 0 auto;
+  background: var(--text-primary);
+  border-bottom: 3px solid var(--accent);
+  color: white;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.impact-picker-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 16px 0 8px;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.impact-picker-label span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.impact-rows,
+.impact-numbers {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.impact-row {
+  position: relative;
+  padding: 0;
+  min-height: 34px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  background: white;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.impact-picker[data-compact="true"] .impact-numbers {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-width: 380px;
+  margin-inline: auto;
+}
+
+.impact-row:hover { border-color: var(--accent); }
+.impact-row[data-full="true"] { background: #e5e5ea; color: var(--text-muted); }
+.impact-row[aria-pressed="true"] {
+  color: var(--tier-ink);
+  background: var(--tier-fill);
+  border-color: var(--tier-line);
+  box-shadow: 0 0 0 1px var(--tier-line);
+}
+
+.impact-row[data-selected="true"]::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.impact-picker .impact-numbers .seat-btn,
+.impact-picker .impact-numbers .seat-btn:hover:not(:disabled) {
+  position: static;
+  transform: none;
+  height: 42px;
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+.impact-picker .seat-btn__sub { font-size: 0.68rem; }
+
+@container (max-width: 550px) {
+  .impact-rows, .impact-numbers {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
 }
 
 .seat-map-disclaimer {
@@ -445,47 +489,6 @@
 
   .impact-zone-count { display: none; }
   .impact-zone-code { font-size: 26px; transform: translateY(12px); }
-
-  .impact-zone-detail .seat-map-stage-canvas {
-    min-width: 0;
-    aspect-ratio: auto !important;
-  }
-
-  .impact-zone-detail .seat-map-svg { display: none; }
-
-  .impact-mobile-direction {
-    display: block;
-    width: fit-content;
-    margin: 0 auto 16px;
-    padding: 7px 16px;
-    border-radius: 10px;
-    border-bottom: 2px solid var(--accent);
-    background: var(--text-primary);
-    color: white;
-    text-align: center;
-    font-size: 0.74rem;
-  }
-
-  .impact-zone-detail .seat-map-buttons {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr) 2cqw repeat(3, 1fr);
-    gap: 10px 4px;
-    max-width: 400px;
-    margin: 0 auto;
-    justify-items: center;
-    padding-bottom: 6px;
-  }
-
-  .impact-zone-detail .seat-btn:nth-child(6n + 4) { grid-column: 5; }
-  .impact-zone-detail .seat-btn,
-  .impact-zone-detail .seat-btn:hover:not(:disabled) {
-    position: static;
-    transform: none;
-    width: 100%;
-    max-width: 46px;
-    height: 40px;
-  }
 }
 
 @container (max-width: 490px) {

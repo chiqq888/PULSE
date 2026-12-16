@@ -1,26 +1,25 @@
 import { useMemo, useState } from 'react';
 import { Icon } from './Icon';
-import { SeatView } from './impact/SeatView';
-import { getSeatNumber, getSeatView } from './impact/layout';
+import { ZoneSeats } from './impact/ZoneSeats';
+import { getSeatView } from './impact/layout';
 import { SeatButton } from './SeatButton';
 import { SeatLegend } from './SeatLegend';
 import {
   IMPACT_ARENA_OVERVIEW_VIEWBOX,
   IMPACT_ARENA_ZONES,
-  IMPACT_ARENA_ZONE_VIEWBOX,
   SEAT_MAP_VIEWBOX,
   getImpactZoneMeta,
   getZoneLabel,
   isImpactArenaLayout,
 } from '../utils/seatTemplates';
 
-const STAGE_ORIENTATION_LABELS = {
-  up: '▲ ด้านหน้าเวที (STAGE) ▲',
-  right: '◀ เวทีอยู่ทางด้านซ้าย (STAGE) ◀',
-  left: '▶ เวทีอยู่ทางด้านขวา (STAGE) ▶',
-  'up-right': '↖ เวทีอยู่ด้านบนซ้าย (STAGE) ↖',
-  'up-left': '↗ เวทีอยู่ด้านบนขวา (STAGE) ↗',
-};
+function centerActiveZone(button) {
+  if (!button) return;
+  const bar = button.parentElement;
+  if (bar.scrollWidth > bar.clientWidth) {
+    bar.scrollLeft = button.offsetLeft - (bar.clientWidth - button.offsetWidth) / 2;
+  }
+}
 
 export function SeatMap({
   seats = [],
@@ -29,6 +28,7 @@ export function SeatMap({
   templateId = null,
   onSelectSeat,
   readOnly = false,
+  preview = false,
   disabled = false,
 }) {
   const isImpactArena = useMemo(
@@ -61,6 +61,7 @@ export function SeatMap({
         zEntry.available += 1;
       }
 
+      if (isImpactArena) continue;
       if (!rowMap.has(seat.row)) {
         rowMap.set(seat.row, {
           row: seat.row,
@@ -84,7 +85,7 @@ export function SeatMap({
     const sortedZones = Array.from(zoneMap.values()).sort((a, b) => a.minY - b.minY);
     const sortedRows = Array.from(rowMap.values()).sort((a, b) => a.leftY - b.leftY);
     return { zonesInfo: sortedZones, zoneByCode: zoneMap, rowsInfo: sortedRows };
-  }, [seats, occupiedSeatIds]);
+  }, [seats, occupiedSeatIds, isImpactArena]);
 
   const selectedSeat = useMemo(
     () => seats.find((s) => s.id === selectedSeatId) || null,
@@ -100,25 +101,6 @@ export function SeatMap({
     if (!resolvedActiveZone) return [];
     return seats.filter((s) => s.zone === resolvedActiveZone).sort((a, b) => a.y - b.y || a.x - b.x);
   }, [seats, resolvedActiveZone]);
-
-  const activeZoneRows = useMemo(() => {
-    if (!resolvedActiveZone) return [];
-    const map = new Map();
-    for (const seat of activeZoneSeats) {
-      if (!map.has(seat.row)) {
-        map.set(seat.row, {
-          row: seat.row,
-          minX: seat.x,
-          maxX: seat.x,
-          y: seat.y,
-        });
-      }
-      const entry = map.get(seat.row);
-      entry.minX = Math.min(entry.minX, seat.x);
-      entry.maxX = Math.max(entry.maxX, seat.x);
-    }
-    return Array.from(map.values()).sort((a, b) => a.y - b.y);
-  }, [activeZoneSeats, resolvedActiveZone]);
 
   const sameTierZones = useMemo(() => {
     if (!activeZoneMeta) return [];
@@ -140,7 +122,7 @@ export function SeatMap({
     const hoveredMeta = hoveredZone ? getImpactZoneMeta(hoveredZone) : null;
     const hoveredStats = hoveredZone ? zoneByCode.get(hoveredZone) : null;
     const activeStats = resolvedActiveZone ? zoneByCode.get(resolvedActiveZone) : null;
-    const eye = !readOnly && selectedSeat && !occupiedSeatIds.has(selectedSeat.id)
+    const canReturnToView = !readOnly && selectedSeat && !occupiedSeatIds.has(selectedSeat.id)
       ? getSeatView(selectedSeat)
       : null;
 
@@ -175,7 +157,7 @@ export function SeatMap({
               {selectedSeat ? (
                 <span className="impact-selection">
                   <span>ที่นั่งที่เลือก: <strong>{selectedSeat.label}</strong></span>
-                  {eye && selectedSeat.zone !== resolvedActiveZone && (
+                  {canReturnToView && selectedSeat.zone !== resolvedActiveZone && (
                     <button
                       type="button"
                       className="btn btn--ghost btn--xs"
@@ -448,7 +430,7 @@ export function SeatMap({
                           className="impact-zone-count"
                           fontSize={meta.tier === 'floor' ? '11' : '9.5'}
                         >
-                          {isFull ? 'เต็ม' : `ว่าง ${available}`}
+                          {isFull ? 'เต็ม' : `ว่าง ${available.toLocaleString('en-US')}`}
                         </text>
                       </g>
                     );
@@ -487,7 +469,9 @@ export function SeatMap({
                   return (
                     <button
                       key={meta.zone}
+                      ref={isCurrent ? centerActiveZone : null}
                       type="button"
+                      aria-pressed={isCurrent}
                       className={`impact-quick-pill${isCurrent ? ' impact-quick-pill--active' : ''}${zFull ? ' impact-quick-pill--full' : ''}`}
                       onClick={() => setActiveZone(meta.zone)}
                     >
@@ -498,131 +482,25 @@ export function SeatMap({
               </div>
             )}
 
-            <div className="seat-map-scroll" tabIndex={0} aria-label={`ที่นั่งในโซน ${resolvedActiveZone}`}>
-              <span className="impact-mobile-direction">
-                {STAGE_ORIENTATION_LABELS[activeZoneMeta?.facing] || STAGE_ORIENTATION_LABELS.up}
-              </span>
-              <div
-                className="seat-map-stage-canvas"
-                style={{
-                  aspectRatio: `${IMPACT_ARENA_ZONE_VIEWBOX.width} / ${IMPACT_ARENA_ZONE_VIEWBOX.height}`,
-                }}
-              >
-                <svg
-                  viewBox={`0 0 ${IMPACT_ARENA_ZONE_VIEWBOX.width} ${IMPACT_ARENA_ZONE_VIEWBOX.height}`}
-                  className="seat-map-svg"
-                  aria-hidden="true"
-                >
-                  {/* Stage Direction Indicator */}
-                  <rect x="130" y="22" width="500" height="44" rx="12" fill="#1d1d1f" />
-                  <line
-                    x1="154"
-                    y1="66"
-                    x2="606"
-                    y2="66"
-                    stroke="rgba(0, 113, 227, 0.65)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <text
-                    x="380"
-                    y="49"
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontFamily="var(--font-sans)"
-                    fontSize="12"
-                    fontWeight="600"
-                    letterSpacing="1.6"
-                  >
-                    {STAGE_ORIENTATION_LABELS[activeZoneMeta?.facing] || STAGE_ORIENTATION_LABELS.up}
-                  </text>
-
-                  <text
-                    x="380"
-                    y="100"
-                    textAnchor="middle"
-                    fill="#6e6e73"
-                    fontFamily="var(--font-sans)"
-                    fontSize="12.5"
-                    fontWeight="600"
-                  >
-                    Zone {activeZoneMeta?.zone} · {activeZoneMeta?.tierLabel} ({activeStats?.available ?? 0}/{activeStats?.total ?? 0})
-                  </text>
-
-                  {activeZoneRows.map((r) => (
-                    <g key={r.row}>
-                      <text
-                        x={r.minX - 48}
-                        y={r.y + 4}
-                        textAnchor="middle"
-                        fill="#86868b"
-                        fontFamily="var(--font-sans)"
-                        fontSize="12"
-                        fontWeight="700"
-                      >
-                        แถว {r.row}
-                      </text>
-                      <text
-                        x={r.maxX + 48}
-                        y={r.y + 4}
-                        textAnchor="middle"
-                        fill="#86868b"
-                        fontFamily="var(--font-sans)"
-                        fontSize="12"
-                        fontWeight="700"
-                      >
-                        แถว {r.row}
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-
-                <div className="seat-map-buttons">
-                  {activeZoneSeats.map((seat) => {
-                    const isTaken = occupiedSeatIds.has(seat.id);
-                    const isSelected = !isTaken && selectedSeatId === seat.id;
-                    const status = isTaken ? 'taken' : isSelected ? 'selected' : 'available';
-                    const number = getSeatNumber(seat);
-                    const shortLabel = Number.isInteger(number) ? `${seat.row}${String(number).padStart(2, '0')}` : seat.label;
-
-                    return (
-                      <SeatButton
-                        key={seat.id}
-                        seat={seat}
-                        status={status}
-                        viewBox={IMPACT_ARENA_ZONE_VIEWBOX}
-                        displayLabel={shortLabel}
-                        disabled={readOnly || disabled}
-                        onSelect={(clicked) => {
-                          if (selectedSeatId === clicked.id) {
-                            onSelectSeat?.(null);
-                          } else {
-                            onSelectSeat?.(clicked.id);
-                          }
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-            {eye && selectedSeat.zone === resolvedActiveZone && (
-              <SeatView
-                eye={eye}
-                seat={selectedSeat}
-                zoneSeats={activeZoneSeats}
-                occupiedSeatIds={occupiedSeatIds}
-                disabled={disabled}
-                onSelectSeat={onSelectSeat}
-                onMap={() => setActiveZone(null)}
-              />
-            )}
+            <ZoneSeats
+              key={resolvedActiveZone}
+              meta={activeZoneMeta}
+              seats={activeZoneSeats}
+              selected={selectedSeat?.zone === resolvedActiveZone ? selectedSeat : null}
+              occupied={occupiedSeatIds}
+              readOnly={readOnly}
+              disabled={disabled}
+              onSelect={onSelectSeat}
+              onMap={() => setActiveZone(null)}
+            />
           </div>
         )}
 
         {!readOnly && (
           <p className="seat-map-disclaimer">
-            ที่นั่งจะถูกล็อกหลังยืนยันลงทะเบียนสำเร็จ (อัปเดตทุก 5 วินาที)
+            {preview
+              ? 'ตัวอย่างผังที่นั่งสำหรับทดลองดูมุมมอง 360° ไม่มีการจองจริง'
+              : 'ที่นั่งจะถูกล็อกหลังยืนยันลงทะเบียนสำเร็จ (อัปเดตทุก 5 วินาที)'}
           </p>
         )}
       </div>
