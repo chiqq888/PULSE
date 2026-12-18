@@ -229,15 +229,19 @@
 
 .impact-map-stage {
   container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #f3f5f9;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-md);
+  overflow: hidden;
 }
 
 .impact-map-viewport {
   position: relative;
   width: 100%;
   max-height: 560px;
-  background: #f3f5f9;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: var(--radius-md);
   overflow: hidden;
   user-select: none;
 }
@@ -453,6 +457,7 @@
 
 .impact-spatial-controls {
   position: absolute;
+  z-index: 1;
   top: 10px;
   right: 10px;
   display: flex;
@@ -464,6 +469,13 @@
   border: 1px solid rgba(0, 0, 0, 0.1);
   backdrop-filter: blur(10px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* Give controls their own row so edge seats stay clickable while panning. */
+.impact-map-stage--zoomed .impact-spatial-controls {
+  position: static;
+  align-self: flex-end;
+  margin: 10px 10px 0;
 }
 
 .impact-map-zone-tag {

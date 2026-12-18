@@ -485,7 +485,50 @@ export function ImpactArenaMap({
     : activeZoneGeo?.placedSeats[0]?.seat.id;
 
   return (
-    <div className="impact-map-stage">
+    <div className={`impact-map-stage${isZoomed ? ' impact-map-stage--zoomed' : ''}`}>
+      <div className="impact-spatial-controls" role="group" aria-label="ควบคุมการซูมผังที่นั่ง">
+        {activeShape && (
+          <span className="impact-map-zone-tag">Zone {activeShape.meta.zone}</span>
+        )}
+        <button
+          type="button"
+          className="impact-spatial-btn"
+          title="ซูมเข้า"
+          aria-label="ซูมเข้าผังที่นั่ง"
+          disabled={camera.width <= MIN_CAMERA_WIDTH + 2}
+          onClick={() => zoomBy(1.45)}
+        >
+          <Icon name="plus" size={16} />
+        </button>
+        <button
+          type="button"
+          className="impact-spatial-btn"
+          title="ซูมออก"
+          aria-label="ซูมออกผังที่นั่ง"
+          disabled={!isZoomed}
+          onClick={() => zoomBy(1 / 1.45)}
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        {isZoomed && (
+          <button
+            type="button"
+            className="impact-spatial-btn impact-spatial-btn--reset"
+            title="ซูมออกดูผังรวม 42 โซน"
+            aria-label="กลับไปดูผังรวม"
+            onClick={() => {
+              if (activeZone) {
+                onActiveZoneChange?.(null);
+              } else {
+                animateCameraTo(OVERVIEW_BOX, 280);
+              }
+            }}
+          >
+            ผังรวม
+          </button>
+        )}
+      </div>
+
       <div
         ref={viewportRef}
         className={`impact-map-viewport${isZoomed ? ' impact-map-viewport--zoomed' : ''}${isDragging ? ' impact-map-viewport--dragging' : ''}`}
@@ -767,50 +810,6 @@ export function ImpactArenaMap({
             </g>
           )}
         </svg>
-
-        {/* Minimal Floating Zoom Controls */}
-        <div className="impact-spatial-controls" aria-label="ควบคุมการซูมผังที่นั่ง">
-          {activeShape && (
-            <span className="impact-map-zone-tag">Zone {activeShape.meta.zone}</span>
-          )}
-          <button
-            type="button"
-            className="impact-spatial-btn"
-            title="ซูมเข้า"
-            aria-label="ซูมเข้าผังที่นั่ง"
-            disabled={camera.width <= MIN_CAMERA_WIDTH + 2}
-            onClick={() => zoomBy(1.45)}
-          >
-            <Icon name="plus" size={16} />
-          </button>
-          <button
-            type="button"
-            className="impact-spatial-btn"
-            title="ซูมออก"
-            aria-label="ซูมออกผังที่นั่ง"
-            disabled={!isZoomed}
-            onClick={() => zoomBy(1 / 1.45)}
-          >
-            <Icon name="minus" size={16} />
-          </button>
-          {isZoomed && (
-            <button
-              type="button"
-              className="impact-spatial-btn impact-spatial-btn--reset"
-              title="ซูมออกดูผังรวม 42 โซน"
-              aria-label="กลับไปดูผังรวม"
-              onClick={() => {
-                if (activeZone) {
-                  onActiveZoneChange?.(null);
-                } else {
-                  animateCameraTo(OVERVIEW_BOX, 280);
-                }
-              }}
-            >
-              ผังรวม
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );
